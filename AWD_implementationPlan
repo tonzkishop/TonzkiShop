@@ -1,0 +1,309 @@
+# Tonzki MC Shop Management System — Implementation Plan
+
+## Overview
+
+Build a complete motorcycle parts shop management system using Laravel + Supabase PostgreSQL + Blade + Tailwind CSS. The system manages inventory, sales, suppliers, customers, reports, and settings with role-based access control.
+
+## Screenshots Received (8 total)
+
+1. **Dashboard** — Summary cards, sales chart, recent sales
+2. **Inventory List** — Tabbed product table with filters/export
+3. **Add New Product** — Form with images, pricing, status
+4. **Product Details** — Gallery, stock stats, product info
+5. **New Sale** — Product search, order summary, tax calculation
+6. **Suppliers** — Supplier directory table with filters
+7. **Reports** — Sales/Inventory/Customers tabs, charts, metrics
+8. **Settings** — General settings, preferences, team members tabs
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Laravel 12.x, PHP 8.2+ |
+| Database | Supabase PostgreSQL |
+| Frontend | Blade, Tailwind CSS, Alpine.js |
+| Charts | Chart.js |
+| Auth | Laravel Breeze (session-based) |
+| Testing | Pest (Laravel default) |
+
+---
+
+## Phase 1 — Foundation
+
+### Database & Configuration
+- Configure Supabase PostgreSQL connection via `.env`
+- Install Laravel Breeze for authentication scaffolding
+- Install & configure Tailwind CSS (comes with Breeze)
+- Install Alpine.js (comes with Breeze)
+- Install Chart.js via npm
+
+### Migrations (in order)
+1. `users` — Add `role` (enum: admin/staff), `is_active` columns
+2. `categories` — name, description
+3. `products` — name, sku (unique), category_id (FK), description, price (decimal 10,2), cost (decimal 10,2), quantity (integer), minimum_stock (integer), status, is_active
+4. `product_images` — product_id (FK), storage_path, url, alt_text, is_primary
+5. `suppliers` — name, email, phone, address, contact_person, notes, is_active
+6. `customers` — name, email, phone, address, is_active
+7. `sales` — order_number (unique), customer_id (FK), subtotal (decimal 12,2), tax_rate (decimal 5,4), tax_amount (decimal 10,2), total (decimal 12,2), status, created_by (FK)
+8. `sale_items` — sale_id (FK), product_id (FK), quantity, unit_price (decimal 10,2), unit_cost (decimal 10,2), subtotal (decimal 12,2)
+9. `inventory_movements` — product_id (FK), type (enum), quantity, previous_quantity, new_quantity, reference_type, reference_id, created_by (FK)
+10. `store_settings` — store_name, business_email, address, currency, timezone, low_stock_alerts, weekly_sales_summary, auto_archive_orders
+11. `audit_logs` — user_id, action, entity_type, entity_id, old_values (json), new_values (json)
+
+### Authentication & Authorization
+- Laravel Breeze login/logout
+- Custom middleware for `is_active` check
+- Policies: ProductPolicy, SupplierPolicy, CustomerPolicy, SalePolicy, SettingsPolicy
+- Gates for admin-only operations
+
+### Layout & Shared Components
+- **Layout**: Dark navy sidebar (#1e293b), light gray background (#f1f5f9), white cards
+- **Sidebar**: Logo, nav items with icons, active state (blue bg), version footer
+- **Header**: Search bar, notification bell, user avatar/name/role
+- **Blade Components**: `x-page-header`, `x-card`, `x-button`, `x-input`, `x-select`, `x-modal`, `x-table`, `x-badge`, `x-status-badge`, `x-summary-card`, `x-pagination`, `x-empty-state`, `x-alert`, `x-toast`
+
+---
+
+## Phase 2 — Products & Categories
+
+### [NEW] Models
+- `Category` — name, description, products relationship
+- `Product` — all fields, category/images/saleItems relationships, stock status accessor, scopes (inStock, lowStock, outOfStock, active)
+- `ProductImage` — product relationship
+
+### [NEW] Controllers
+- `ProductController` — index, create, store, show, edit, update, destroy (soft deactivate)
+- `CategoryController` — CRUD via API endpoints for select dropdowns
+
+### [NEW] Form Requests
+- `StoreProductRequest` — validates name, sku (unique), category, price (≥0), cost (≥0), quantity (≥0), minimum_stock, status
+- `UpdateProductRequest` — same but sku unique ignores self
+
+### [NEW] Views
+- `inventory/index.blade.php` — Tabs, table, search, filter, export, pagination
+- `inventory/create.blade.php` — Add product form with image upload
+- `inventory/show.blade.php` — Product details with gallery
+- `inventory/edit.blade.php` — Edit product form
+
+### Features
+- CSV export with current filters
+- Image upload to local storage (Supabase Storage configurable later)
+- Stock status centralized in Product model accessor
+
+---
+
+## Phase 3 — Inventory Management
+
+### [NEW] Models
+- `InventoryMovement` — product, creator relationships
+
+### [NEW] Services
+- `InventoryService` — adjustStock(), restockProduct(), recordMovement()
+
+### Features
+- Stock status badges (In Stock / Low Stock / Out of Stock)
+- Inventory movement tracking on every stock change
+- Tab filtering (All / In Stock / Low Stock / Out of Stock)
+
+---
+
+## Phase 4 — Suppliers
+
+### [NEW] Models
+- `Supplier` — all fields, soft delete via is_active
+
+### [NEW] Controllers
+- `SupplierController` — full CRUD
+
+### [NEW] Views
+- `suppliers/index.blade.php` — Table with search, filter, pagination
+- `suppliers/create.blade.php` — Add supplier form
+- `suppliers/show.blade.php` — Supplier details
+- `suppliers/edit.blade.php` — Edit supplier form
+
+---
+
+## Phase 5 — Customers
+
+### [NEW] Models
+- `Customer` — all fields, sales relationship, totalSpent/orderCount accessors
+
+### [NEW] Controllers
+- `CustomerController` — full CRUD
+
+### [NEW] Views
+- `customers/index.blade.php` — Table with search, filter, pagination
+- `customers/create.blade.php` — Add customer form
+- `customers/show.blade.php` — Customer details with purchase history
+- `customers/edit.blade.php` — Edit customer form
+
+---
+
+## Phase 6 — Sales
+
+### [NEW] Models
+- `Sale` — customer, creator, items relationships, order number generation
+- `SaleItem` — sale, product relationships
+
+### [NEW] Services
+- `SaleService` — createSale() with DB transaction, inventory locking, stock validation, movement creation
+
+### [NEW] Controllers
+- `SaleController` — index (history), create, store, show
+
+### [NEW] Form Requests
+- `StoreSaleRequest` — validates customer, items array, quantities
+
+### [NEW] Views
+- `sales/create.blade.php` — Product search, cart, customer selection, order summary (Alpine.js interactive)
+- `sales/index.blade.php` — Sales history table with filters
+- `sales/show.blade.php` — Sale details
+
+### Sale Transaction Flow (atomic)
+1. Validate request → 2. Lock product rows (SELECT FOR UPDATE) → 3. Verify stock → 4. Calculate totals → 5. Create Sale → 6. Create SaleItems with historical prices → 7. Decrement product quantities → 8. Create InventoryMovements → 9. Commit
+
+---
+
+## Phase 7 — Dashboard
+
+### [NEW] Controllers
+- `DashboardController` — aggregated queries with eager loading
+
+### [NEW] Views
+- `dashboard/index.blade.php` — Summary cards, Chart.js sales chart, recent sales table
+
+### Queries
+- Total sales (sum of completed sale totals)
+- Order count
+- Product count (with low stock indicator)
+- Customer count
+- Monthly sales for chart (last 12 months)
+- Recent 5 sales with customer info
+
+---
+
+## Phase 8 — Reports
+
+### [NEW] Services
+- `ReportService` — salesReport(), inventoryReport(), customerReport()
+
+### [NEW] Controllers
+- `ReportController` — index with tab parameter, date range filtering
+
+### [NEW] Views
+- `reports/index.blade.php` — Tabs (Sales/Inventory/Customers), metric cards, Chart.js charts, category breakdown
+
+### Report Data
+- **Sales**: Net Revenue, Gross Profit, Avg Order Value, monthly revenue chart, sales by category
+- **Inventory**: Total products, total quantity, inventory value, low/out of stock counts, by category
+- **Customers**: Total, new, returning, purchase activity, revenue contribution
+
+---
+
+## Phase 9 — Settings
+
+### [NEW] Models
+- `StoreSetting` — singleton pattern with first-or-create
+
+### [NEW] Controllers
+- `SettingController` — show, update (admin only)
+
+### [NEW] Views
+- `settings/index.blade.php` — Tab navigation (General, Store Profile, Notifications, Team Members), form fields, toggle switches
+
+---
+
+## Phase 10 — Polish & Cross-Cutting
+
+- Global search (products, customers, suppliers, orders) via JSON endpoint
+- Notifications (low stock, sale completed)
+- Audit logging on key operations
+- Responsive design (collapsible sidebar, stacked cards, scrollable tables)
+- Empty/loading/error states on all pages
+- CSV export for all major tables
+- Accessibility (semantic HTML, labels, focus states, ARIA)
+- Performance (indexes, eager loading, pagination)
+
+---
+
+## Database Design (ERD)
+
+```mermaid
+erDiagram
+    User ||--o{ Sale : creates
+    User ||--o{ InventoryMovement : creates
+    User ||--o{ AuditLog : performs
+    Category ||--o{ Product : contains
+    Product ||--o{ ProductImage : has
+    Product ||--o{ SaleItem : sold_in
+    Product ||--o{ InventoryMovement : tracked_by
+    Customer ||--o{ Sale : places
+    Sale ||--o{ SaleItem : contains
+    StoreSetting ||--|| StoreSetting : singleton
+```
+
+---
+
+## Routes Summary
+
+| Method | URI | Controller | Description |
+|---|---|---|---|
+| GET | `/login` | Auth | Login page |
+| POST | `/login` | Auth | Authenticate |
+| POST | `/logout` | Auth | Logout |
+| GET | `/dashboard` | DashboardController@index | Dashboard |
+| GET/POST | `/inventory` | ProductController@index | Product list |
+| GET | `/inventory/create` | ProductController@create | Add product form |
+| POST | `/inventory` | ProductController@store | Save product |
+| GET | `/inventory/{product}` | ProductController@show | Product details |
+| GET | `/inventory/{product}/edit` | ProductController@edit | Edit product form |
+| PUT | `/inventory/{product}` | ProductController@update | Update product |
+| DELETE | `/inventory/{product}` | ProductController@destroy | Deactivate product |
+| GET | `/inventory/export` | ProductController@export | CSV export |
+| GET/POST | `/sales` | SaleController@index | Sales history |
+| GET | `/sales/create` | SaleController@create | New sale form |
+| POST | `/sales` | SaleController@store | Complete sale |
+| GET | `/sales/{sale}` | SaleController@show | Sale details |
+| Resource | `/suppliers` | SupplierController | Full CRUD |
+| Resource | `/customers` | CustomerController | Full CRUD |
+| GET | `/reports` | ReportController@index | Reports |
+| GET/PUT | `/settings` | SettingController | Settings |
+| GET | `/api/search` | SearchController@search | Global search |
+| GET | `/api/products/search` | Api\ProductController@search | Sale product search |
+| GET | `/api/customers/search` | Api\CustomerController@search | Sale customer search |
+
+---
+
+## Seed Data
+
+- **8 products** matching screenshots (Brembo Brake Caliper, Akrapovič Exhaust, etc.)
+- **7 categories** (Brakes, Exhaust, Tires, Suspension, Drivetrain, Engine, Controls)
+- **7 suppliers** (realistic motorcycle parts distributors)
+- **7 customers** (Liam Chen, Emma Davis, Noah Smith, etc. from screenshots)
+- **~50 sales** spanning 12 months for meaningful charts
+- **Inventory movements** (restocks, sales, adjustments)
+- **1 admin user**: `admin@tonzkimcshop.com` / `password`
+- **1 staff user**: `staff@tonzkimcshop.com` / `password`
+- **Store settings** pre-configured
+
+---
+
+## Verification Plan
+
+### Automated Tests
+- `php artisan test` — Unit tests for stock status, sale calculations, tax; Feature tests for auth, CRUD, sale workflow
+
+### Manual Verification
+- Visual comparison of all 8 screens against screenshots
+- Complete sale flow end-to-end
+- Dashboard data accuracy
+- Report calculations
+- Responsive behavior
+
+---
+
+> [!IMPORTANT]
+> **Supabase Connection**: You will need to provide your Supabase PostgreSQL connection string in `.env`. The app will use standard Laravel PostgreSQL driver — no special Supabase SDK needed for the database layer.
+
+> [!NOTE]
+> **Screens I'll design** (no screenshot provided): Login, Sales History, Customers List, Customer Details, Supplier Details, Edit forms. These will follow the same visual language as the provided screenshots.
