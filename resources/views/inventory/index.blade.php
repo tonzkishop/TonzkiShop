@@ -13,23 +13,23 @@
         
         <div class="flex space-x-6 border-b t-border w-full sm:w-auto overflow-x-auto pb-px">
             <a href="{{ route('inventory.index', ['tab' => 'all', 'search' => request('search')]) }}" 
-               class="pb-2 text-sm font-medium whitespace-nowrap transition-colors {{ $tab === 'all' ? 't-text-primary border-b-2 border-blue-600' : 't-text-muted hover:t-text-primary border-b-2 border-transparent' }}">
-                All Products <span class="ml-1 text-xs {{ $tab === 'all' ? 'bg-blue-100 text-blue-700' : 't-badge' }} py-0.5 px-2 rounded-full">{{ $counts['all'] }}</span>
+               class="pb-2 text-sm font-medium whitespace-nowrap transition-colors {{ $tab === 'all' ? 't-text-primary border-b-2 border-[var(--color-accent)]' : 't-text-muted hover:t-text-primary border-b-2 border-transparent' }}">
+                All Products <span class="ml-1 text-xs {{ $tab === 'all' ? 't-accent-bg' : 't-badge' }} py-0.5 px-2 rounded-full">{{ $counts['all'] }}</span>
             </a>
             
             <a href="{{ route('inventory.index', ['tab' => 'in_stock', 'search' => request('search')]) }}" 
-               class="pb-2 text-sm font-medium whitespace-nowrap transition-colors {{ $tab === 'in_stock' ? 't-text-primary border-b-2 border-blue-600' : 't-text-muted hover:t-text-primary border-b-2 border-transparent' }}">
-                In Stock <span class="ml-1 text-xs {{ $tab === 'in_stock' ? 'bg-blue-100 text-blue-700' : 't-badge' }} py-0.5 px-2 rounded-full">{{ $counts['in_stock'] }}</span>
+               class="pb-2 text-sm font-medium whitespace-nowrap transition-colors {{ $tab === 'in_stock' ? 't-text-primary border-b-2 border-[var(--color-accent)]' : 't-text-muted hover:t-text-primary border-b-2 border-transparent' }}">
+                In Stock <span class="ml-1 text-xs {{ $tab === 'in_stock' ? 't-accent-bg' : 't-badge' }} py-0.5 px-2 rounded-full">{{ $counts['in_stock'] }}</span>
             </a>
             
             <a href="{{ route('inventory.index', ['tab' => 'low_stock', 'search' => request('search')]) }}" 
-               class="pb-2 text-sm font-medium whitespace-nowrap transition-colors {{ $tab === 'low_stock' ? 't-text-primary border-b-2 border-blue-600' : 't-text-muted hover:t-text-primary border-b-2 border-transparent' }}">
-                Low Stock <span class="ml-1 text-xs {{ $tab === 'low_stock' ? 'bg-blue-100 text-blue-700' : 't-badge' }} py-0.5 px-2 rounded-full">{{ $counts['low_stock'] }}</span>
+               class="pb-2 text-sm font-medium whitespace-nowrap transition-colors {{ $tab === 'low_stock' ? 't-text-primary border-b-2 border-[var(--color-accent)]' : 't-text-muted hover:t-text-primary border-b-2 border-transparent' }}">
+                Low Stock <span class="ml-1 text-xs {{ $tab === 'low_stock' ? 't-accent-bg' : 't-badge' }} py-0.5 px-2 rounded-full">{{ $counts['low_stock'] }}</span>
             </a>
             
             <a href="{{ route('inventory.index', ['tab' => 'out_of_stock', 'search' => request('search')]) }}" 
-               class="pb-2 text-sm font-medium whitespace-nowrap transition-colors {{ $tab === 'out_of_stock' ? 't-text-primary border-b-2 border-blue-600' : 't-text-muted hover:t-text-primary border-b-2 border-transparent' }}">
-                Out of Stock <span class="ml-1 text-xs {{ $tab === 'out_of_stock' ? 'bg-blue-100 text-blue-700' : 't-badge' }} py-0.5 px-2 rounded-full">{{ $counts['out_of_stock'] }}</span>
+               class="pb-2 text-sm font-medium whitespace-nowrap transition-colors {{ $tab === 'out_of_stock' ? 't-text-primary border-b-2 border-[var(--color-accent)]' : 't-text-muted hover:t-text-primary border-b-2 border-transparent' }}">
+                Out of Stock <span class="ml-1 text-xs {{ $tab === 'out_of_stock' ? 't-accent-bg' : 't-badge' }} py-0.5 px-2 rounded-full">{{ $counts['out_of_stock'] }}</span>
             </a>
         </div>
         
@@ -61,7 +61,7 @@
                     @forelse($products as $product)
                         <tr class="t-table-row border-b">
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <a href="{{ route('inventory.show', $product) }}" class="font-semibold t-text-primary hover:text-blue-600 transition-colors">
+                                <a href="{{ route('inventory.show', $product) }}" class="font-semibold t-text-primary hover:text-[var(--color-accent)] transition-colors">
                                     {{ $product->name }}
                                 </a>
                             </td>

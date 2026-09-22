@@ -40,8 +40,8 @@
                                 <span class="t-text-secondary">{{ $category }}</span>
                                 <span class="font-medium t-text-heading">${{ number_format($amount, 2) }}</span>
                             </div>
-                            <div class="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
-                                <div class="bg-blue-600 h-2 rounded-full" style="width: {{ $report['net_revenue'] > 0 ? ($amount / $report['net_revenue']) * 100 : 0 }}%"></div>
+                            <div class="w-full t-progress-track rounded-full h-2 overflow-hidden">
+                                <div class="t-progress-fill h-2 rounded-full" style="width: {{ $report['net_revenue'] > 0 ? ($amount / $report['net_revenue']) * 100 : 0 }}%"></div>
                             </div>
                         </div>
                         @endforeach
@@ -53,19 +53,27 @@
             <script>
                 document.addEventListener('DOMContentLoaded', function() {
                     const ctx = document.getElementById('monthlyRevenueChart').getContext('2d');
-                    // Get current theme styling logic for chart context
-                    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-                    const textColor = isDark ? '#cbd5e1' : '#475569';
-                    const gridColor = isDark ? '#334155' : '#e2e8f0';
 
-                    new Chart(ctx, {
+                    // Pull colors from the active theme's CSS variables so every
+                    // mode (light / dark / eye-care) and accent is honored.
+                    const themeColors = () => {
+                        const css = getComputedStyle(document.documentElement);
+                        return {
+                            text: css.getPropertyValue('--color-text-secondary').trim(),
+                            grid: css.getPropertyValue('--color-border').trim(),
+                            bar: css.getPropertyValue('--color-accent').trim(),
+                        };
+                    };
+                    const c = themeColors();
+
+                    const chart = new Chart(ctx, {
                         type: 'bar',
                         data: {
                             labels: {!! json_encode($report['monthly_labels']) !!},
                             datasets: [{
                                 label: 'Revenue',
                                 data: {!! json_encode($report['monthly_revenue']) !!},
-                                backgroundColor: '#3b82f6',
+                                backgroundColor: c.bar,
                                 borderRadius: 4
                             }]
                         },
@@ -79,9 +87,9 @@
                             scales: {
                                 y: {
                                     beginAtZero: true,
-                                    grid: { color: gridColor },
+                                    grid: { color: c.grid },
                                     ticks: {
-                                        color: textColor,
+                                        color: c.text,
                                         callback: function(value) {
                                             return '$' + value;
                                         }
@@ -89,10 +97,20 @@
                                 },
                                 x: {
                                     grid: { display: false },
-                                    ticks: { color: textColor }
+                                    ticks: { color: c.text }
                                 }
                             }
                         }
+                    });
+
+                    // Re-color live when the user switches theme or accent
+                    window.addEventListener('theme-changed', () => {
+                        const n = themeColors();
+                        chart.data.datasets[0].backgroundColor = n.bar;
+                        chart.options.scales.y.grid.color = n.grid;
+                        chart.options.scales.y.ticks.color = n.text;
+                        chart.options.scales.x.ticks.color = n.text;
+                        chart.update();
                     });
                 });
             </script>
@@ -131,7 +149,7 @@
                     @foreach($report['by_category'] as $category => $count)
                     <div class="border t-border rounded-lg p-4 flex justify-between items-center bg-opacity-50">
                         <span class="font-medium t-text-secondary">{{ $category }}</span>
-                        <span class="text-xl font-bold text-blue-600">{{ $count }}</span>
+                        <span class="text-xl font-bold t-accent">{{ $count }}</span>
                     </div>
                     @endforeach
                 </div>
@@ -150,7 +168,7 @@
                 </x-card>
                 <x-card class="p-6">
                     <div class="text-sm t-text-muted">Returning Customers</div>
-                    <div class="text-3xl font-bold text-blue-600 mt-2">{{ number_format($report['returning_customers']) }}</div>
+                    <div class="text-3xl font-bold t-accent mt-2">{{ number_format($report['returning_customers']) }}</div>
                 </x-card>
             </div>
 

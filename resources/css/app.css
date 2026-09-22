@@ -64,6 +64,8 @@
 
 /* ---- Dark Mode ---- */
 [data-theme="dark"] {
+  color-scheme: dark;
+
   --color-bg-body: #0f172a;
   --color-bg-card: #1e293b;
   --color-bg-header: #1e293b;
@@ -134,11 +136,6 @@
   --color-sidebar-border: #3d3228;
   --color-sidebar-hover: #3d3228;
 
-  --color-accent: #8b6914;
-  --color-accent-hover: #725510;
-  --color-accent-light: #f5ecd5;
-  --color-accent-text: #6b5210;
-
   --color-success: #5a8a3c;
   --color-success-bg: #f0f5e8;
   --color-success-border: #c5ddb0;
@@ -149,6 +146,79 @@
   --color-warning-bg: #faf5e6;
   --color-warning-border: #e8d5a0;
 }
+
+/* ============================================================
+   ACCENT COLORS — combine with any mode via [data-accent]
+   Each accent sets the base accent tokens; dark mode swaps the
+   light tint / text pair for a dark tint / light text pair.
+   ============================================================ */
+
+[data-accent="blue"] {
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-light: #dbeafe;
+  --color-accent-text: #1e40af;
+  --color-sidebar-active-bg: #2563eb;
+}
+[data-theme="dark"][data-accent="blue"] {
+  --color-accent-light: #1e3a5f;
+  --color-accent-text: #93c5fd;
+}
+
+[data-accent="emerald"] {
+  --color-accent: #059669;
+  --color-accent-hover: #047857;
+  --color-accent-light: #d1fae5;
+  --color-accent-text: #065f46;
+  --color-sidebar-active-bg: #059669;
+}
+[data-theme="dark"][data-accent="emerald"] {
+  --color-accent-light: #064e3b;
+  --color-accent-text: #6ee7b7;
+}
+
+[data-accent="violet"] {
+  --color-accent: #7c3aed;
+  --color-accent-hover: #6d28d9;
+  --color-accent-light: #ede9fe;
+  --color-accent-text: #5b21b6;
+  --color-sidebar-active-bg: #7c3aed;
+}
+[data-theme="dark"][data-accent="violet"] {
+  --color-accent-light: #3b1e6e;
+  --color-accent-text: #c4b5fd;
+}
+
+[data-accent="rose"] {
+  --color-accent: #e11d48;
+  --color-accent-hover: #be123c;
+  --color-accent-light: #ffe4e6;
+  --color-accent-text: #9f1239;
+  --color-sidebar-active-bg: #e11d48;
+}
+[data-theme="dark"][data-accent="rose"] {
+  --color-accent-light: #4c0519;
+  --color-accent-text: #fda4af;
+}
+
+[data-accent="amber"] {
+  --color-accent: #b45309;
+  --color-accent-hover: #92400e;
+  --color-accent-light: #fef3c7;
+  --color-accent-text: #78350f;
+  --color-sidebar-active-bg: #b45309;
+}
+[data-theme="dark"][data-accent="amber"] {
+  --color-accent-light: #451a03;
+  --color-accent-text: #fcd34d;
+}
+
+/* Eye-care softens accent tints toward the warm paper background */
+[data-theme="eye-care"][data-accent="blue"]    { --color-accent-light: #e3e6e8; }
+[data-theme="eye-care"][data-accent="emerald"] { --color-accent-light: #e0ebe0; }
+[data-theme="eye-care"][data-accent="violet"]  { --color-accent-light: #ebe4ec; }
+[data-theme="eye-care"][data-accent="rose"]    { --color-accent-light: #f3e2df; }
+[data-theme="eye-care"][data-accent="amber"]   { --color-accent-light: #f5ecd5; }
 
 /* ============================================================
    THEMED COMPONENT CLASSES
@@ -245,6 +315,115 @@ body.themed {
 
 .t-input::placeholder {
   color: var(--color-text-muted);
+}
+
+.t-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Native <option> in dark mode */
+[data-theme="dark"] option {
+  background-color: var(--color-bg-input);
+  color: var(--color-text-primary);
+}
+
+/* Form labels */
+.t-label {
+  color: var(--color-text-secondary);
+}
+
+/* Error / danger text */
+.t-danger {
+  color: var(--color-danger);
+}
+
+.t-warning {
+  color: var(--color-warning);
+}
+
+/* Accent text link */
+.t-link {
+  color: var(--color-accent);
+  transition: var(--theme-transition);
+}
+
+.t-link:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+
+/* Secondary / outline button */
+.t-btn-secondary {
+  background-color: var(--color-bg-card);
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+  transition: var(--theme-transition);
+}
+
+.t-btn-secondary:hover {
+  background-color: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+/* Danger button */
+.t-btn-danger {
+  background-color: var(--color-danger);
+  color: #ffffff;
+  transition: var(--theme-transition);
+}
+
+.t-btn-danger:hover {
+  filter: brightness(0.9);
+}
+
+/* Avatar circle */
+.t-avatar {
+  background-color: var(--color-accent-light);
+  color: var(--color-accent-text);
+}
+
+/* Accent-tinted chip (icon backgrounds, highlighted totals) */
+.t-accent-bg {
+  background-color: var(--color-accent-light);
+  color: var(--color-accent-text);
+}
+
+.t-accent {
+  color: var(--color-accent);
+}
+
+/* Dashed dropzone border */
+.t-dashed {
+  border-color: var(--color-border);
+}
+
+.t-dashed:hover {
+  border-color: var(--color-accent);
+}
+
+/* Horizontal divider */
+.t-divider {
+  border-color: var(--color-border-light);
+}
+
+/* Progress bar track / fill */
+.t-progress-track {
+  background-color: var(--color-bg-badge);
+}
+
+.t-progress-fill {
+  background-color: var(--color-accent);
+}
+
+/* Subtle surface (bg-gray-50 replacement) */
+.t-surface {
+  background-color: var(--color-bg-hover);
+}
+
+/* Accent-ring focus for swatches */
+.t-ring-accent {
+  box-shadow: 0 0 0 2px var(--color-bg-card), 0 0 0 4px var(--color-accent);
 }
 
 /* Tables */

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" x-data="themeManager()" :data-theme="theme" x-cloak>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" x-data="themeManager()">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,13 +12,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Inline script to prevent flash of wrong theme -->
-    <script>
-        (function() {
-            const saved = localStorage.getItem('tonzki_theme') || 'light';
-            document.documentElement.setAttribute('data-theme', saved);
-        })();
-    </script>
+    @include('layouts.partials.theme-init')
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])

@@ -2,10 +2,10 @@
 
 @php
     $classes = match (strtolower($status)) {
-        'in stock', 'completed', 'active' => 'bg-green-50 text-green-700',
-        'low stock', 'pending' => 'bg-amber-50 text-amber-700',
-        'out of stock', 'cancelled', 'inactive' => 'bg-red-50 text-red-700',
-        default => 'bg-gray-100 text-gray-700'
+        'in stock', 'completed', 'active' => 't-success-bg',
+        'low stock', 'pending' => 't-warning-bg',
+        'out of stock', 'cancelled', 'inactive' => 't-danger-bg',
+        default => 't-badge'
     };
 @endphp
 

@@ -68,17 +68,17 @@
                     <h3 class="text-lg font-medium t-text-heading">Preferences & Notifications</h3>
                     
                     <div class="flex items-center">
-                        <input id="low_stock_alerts" type="checkbox" name="low_stock_alerts" value="1" {{ old('low_stock_alerts', $settings->low_stock_alerts) ? 'checked' : '' }} class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500">
+                        <input id="low_stock_alerts" type="checkbox" name="low_stock_alerts" value="1" {{ old('low_stock_alerts', $settings->low_stock_alerts) ? 'checked' : '' }} class="w-4 h-4 t-accent t-surface t-border rounded focus:ring-[var(--color-accent)]">
                         <label for="low_stock_alerts" class="ml-2 text-sm font-medium t-text-primary">Enable Low Stock Alerts</label>
                     </div>
                     
                     <div class="flex items-center">
-                        <input id="weekly_sales_summary" type="checkbox" name="weekly_sales_summary" value="1" {{ old('weekly_sales_summary', $settings->weekly_sales_summary) ? 'checked' : '' }} class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500">
+                        <input id="weekly_sales_summary" type="checkbox" name="weekly_sales_summary" value="1" {{ old('weekly_sales_summary', $settings->weekly_sales_summary) ? 'checked' : '' }} class="w-4 h-4 t-accent t-surface t-border rounded focus:ring-[var(--color-accent)]">
                         <label for="weekly_sales_summary" class="ml-2 text-sm font-medium t-text-primary">Receive Weekly Sales Summary</label>
                     </div>
                     
                     <div class="flex items-center">
-                        <input id="auto_archive_orders" type="checkbox" name="auto_archive_orders" value="1" {{ old('auto_archive_orders', $settings->auto_archive_orders) ? 'checked' : '' }} class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500">
+                        <input id="auto_archive_orders" type="checkbox" name="auto_archive_orders" value="1" {{ old('auto_archive_orders', $settings->auto_archive_orders) ? 'checked' : '' }} class="w-4 h-4 t-accent t-surface t-border rounded focus:ring-[var(--color-accent)]">
                         <label for="auto_archive_orders" class="ml-2 text-sm font-medium t-text-primary">Auto Archive Old Orders</label>
                     </div>
                 </div>
@@ -86,10 +86,21 @@
             </div>
 
             <div class="flex items-center justify-end mt-6">
-                <button type="submit" class="t-btn-accent px-4 py-2 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:opacity-90 focus:bg-gray-700 active:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition ease-in-out duration-150">
+                <button type="submit" class="t-btn-accent px-4 py-2 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:ring-offset-2 transition ease-in-out duration-150">
                     {{ __('Save Settings') }}
                 </button>
             </div>
         </form>
+    </x-card>
+
+    {{-- Appearance saves on click, so it lives outside the settings form. --}}
+    <x-card class="mt-6">
+        <x-slot name="header">Appearance</x-slot>
+
+        <p class="text-sm t-text-secondary mb-6">
+            Choose a display mode and accent color. Saved to your account automatically and applied across your devices.
+        </p>
+
+        <x-appearance-picker />
     </x-card>
 </x-app-layout>

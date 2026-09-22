@@ -25,7 +25,16 @@ class User extends Authenticatable
         'password',
         'role',
         'is_active',
+        'theme',
+        'accent',
     ];
+
+    /**
+     * Supported appearance options.
+     */
+    public const THEMES = ['light', 'dark', 'eye-care', 'system'];
+
+    public const ACCENTS = ['blue', 'emerald', 'violet', 'rose', 'amber'];
 
     /**
      * The attributes that should be hidden for serialization.
