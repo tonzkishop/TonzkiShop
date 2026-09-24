@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-page-header title="Reports" subtitle="Analyze store performance and metrics">
-        <div class="flex space-x-2">
+        <div class="flex gap-2 overflow-x-auto w-full sm:w-auto pb-1">
             <a href="{{ route('reports.index', ['tab' => 'sales']) }}" class="px-4 py-2 {{ $tab == 'sales' ? 't-btn-accent text-white' : 't-input t-text-secondary border t-border' }} rounded-md text-sm font-medium transition-colors">Sales</a>
             <a href="{{ route('reports.index', ['tab' => 'inventory']) }}" class="px-4 py-2 {{ $tab == 'inventory' ? 't-btn-accent text-white' : 't-input t-text-secondary border t-border' }} rounded-md text-sm font-medium transition-colors">Inventory</a>
             <a href="{{ route('reports.index', ['tab' => 'customers']) }}" class="px-4 py-2 {{ $tab == 'customers' ? 't-btn-accent text-white' : 't-input t-text-secondary border t-border' }} rounded-md text-sm font-medium transition-colors">Customers</a>

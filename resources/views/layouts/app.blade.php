@@ -17,19 +17,36 @@
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="font-sans antialiased themed flex h-screen overflow-hidden">
-    
+{{-- sidebarOpen drives the mobile/tablet drawer; the sidebar is permanent at lg+ --}}
+<body class="font-sans antialiased themed flex h-screen overflow-hidden"
+      x-data="{ sidebarOpen: false }"
+      @keydown.escape.window="sidebarOpen = false"
+      :class="sidebarOpen ? 'overflow-hidden' : ''">
+
+    <!-- Backdrop (mobile / tablet only) -->
+    <div x-show="sidebarOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @click="sidebarOpen = false"
+         style="display: none;"
+         class="fixed inset-0 z-40 t-backdrop lg:hidden"
+         aria-hidden="true"></div>
+
     <!-- Sidebar -->
     @include('layouts.sidebar')
 
     <!-- Main Content -->
     <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
-        
+
         <!-- Header -->
         @include('layouts.header')
 
         <!-- Page Content -->
-        <main class="flex-1 overflow-y-auto p-8">
+        <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
             <!-- Global Flash Messages -->
             @if (session('success'))
                 <div class="mb-4 t-success-bg border px-4 py-3 rounded-lg relative" role="alert">

@@ -542,3 +542,94 @@ body.themed {
     transform: translateY(0) scale(1);
   }
 }
+
+/* ============================================================
+   RESPONSIVE — mobile (<768px) and tablet (768–1023px)
+   The sidebar is a slide-in drawer below lg; permanent at lg+.
+   ============================================================ */
+
+/* Sidebar drawer motion */
+.t-sidebar-drawer {
+  transition: transform 0.25s ease;
+}
+
+/* Backdrop behind the mobile drawer */
+.t-backdrop {
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+/* ---- Stacked tables ----
+   Below md, turn a wide data table into one card per row.
+   Each <td> needs data-label="Column name"; cells marked
+   data-stack-hide are dropped on small screens. */
+@media (max-width: 767px) {
+  .t-stack-table,
+  .t-stack-table tbody,
+  .t-stack-table tr,
+  .t-stack-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .t-stack-table thead {
+    display: none;
+  }
+
+  .t-stack-table tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .t-stack-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .t-stack-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 1rem !important;
+    text-align: right;
+    white-space: normal !important;
+  }
+
+  /* Column name shown inline on the left of each value */
+  .t-stack-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-text-muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  /* First cell reads as the row's title */
+  .t-stack-table td:first-child {
+    font-size: 1rem;
+    padding-top: 0.75rem !important;
+  }
+
+  .t-stack-table td[data-stack-hide] {
+    display: none;
+  }
+
+  /* Empty-state cell keeps its centered layout */
+  .t-stack-table td[colspan] {
+    display: block;
+    text-align: center;
+  }
+
+  .t-stack-table td[colspan]::before {
+    content: none;
+  }
+}
+
+/* Tap targets stay comfortable on touch screens */
+@media (max-width: 767px) {
+  .t-tap {
+    min-height: 44px;
+  }
+}

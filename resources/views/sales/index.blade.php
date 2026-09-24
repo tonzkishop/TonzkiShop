@@ -53,8 +53,8 @@
         </div>
 
         <!-- Table -->
-        <div class="overflow-x-auto -mx-6">
-            <table class="w-full text-sm text-left">
+        <div class="overflow-x-auto -mx-4 sm:-mx-6">
+            <table class="w-full text-sm text-left t-stack-table">
                 <thead class="text-xs uppercase t-table-head border-b">
                     <tr>
                         <th scope="col" class="px-6 py-3 font-semibold">Order Number</th>
@@ -68,15 +68,15 @@
                 <tbody>
                     @forelse($sales as $sale)
                         <tr class="t-table-row border-b">
-                            <td class="px-6 py-4 font-semibold t-text-heading">
+                            <td data-label="Order" class="px-6 py-4 font-semibold t-text-heading">
                                 <a href="{{ route('sales.show', $sale) }}" class="hover:text-[var(--color-accent)] transition-colors">
                                     {{ $sale->order_number }}
                                 </a>
                             </td>
-                            <td class="px-6 py-4 t-text-secondary">
+                            <td data-label="Date" class="px-6 py-4 t-text-secondary">
                                 {{ $sale->created_at->format('M d, Y g:i A') }}
                             </td>
-                            <td class="px-6 py-4">
+                            <td data-label="Customer" class="px-6 py-4">
                                 @if($sale->customer)
                                     <a href="{{ route('customers.show', $sale->customer) }}" class="t-text-primary hover:text-[var(--color-accent)] hover:underline">
                                         {{ $sale->customer->name }}
@@ -85,7 +85,7 @@
                                     <span class="t-text-secondary">Walk-in Customer</span>
                                 @endif
                             </td>
-                            <td class="px-6 py-4">
+                            <td data-label="Status" class="px-6 py-4">
                                 @php
                                     $statusClasses = match($sale->status) {
                                         'completed' => 't-success-bg',
@@ -98,10 +98,10 @@
                                     {{ ucfirst($sale->status) }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 t-text-heading font-semibold">
+                            <td data-label="Total" class="px-6 py-4 t-text-heading font-semibold">
                                 ${{ number_format($sale->total, 2) }}
                             </td>
-                            <td class="px-6 py-4 text-right space-x-3">
+                            <td data-label="Actions" class="px-6 py-4 text-right space-x-3">
                                 <a href="{{ route('sales.show', $sale) }}" class="font-medium t-link">View details</a>
                             </td>
                         </tr>

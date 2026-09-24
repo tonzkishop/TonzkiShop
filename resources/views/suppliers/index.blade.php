@@ -28,8 +28,8 @@
         </div>
 
         <!-- Table -->
-        <div class="overflow-x-auto -mx-6">
-            <table class="w-full text-sm text-left">
+        <div class="overflow-x-auto -mx-4 sm:-mx-6">
+            <table class="w-full text-sm text-left t-stack-table">
                 <thead class="text-xs uppercase t-table-head border-b">
                     <tr>
                         <th scope="col" class="px-6 py-3 font-semibold">Name</th>
@@ -42,21 +42,21 @@
                 <tbody>
                     @forelse($suppliers as $supplier)
                         <tr class="t-table-row border-b">
-                            <td class="px-6 py-4 font-semibold t-text-heading">
+                            <td data-label="Name" class="px-6 py-4 font-semibold t-text-heading">
                                 <a href="{{ route('suppliers.show', $supplier) }}" class="hover:text-[var(--color-accent)] transition-colors">
                                     {{ $supplier->name }}
                                 </a>
                             </td>
-                            <td class="px-6 py-4 t-text-secondary">
+                            <td data-label="Contact" class="px-6 py-4 t-text-secondary">
                                 {{ $supplier->contact_person ?? '—' }}
                             </td>
-                            <td class="px-6 py-4 t-text-secondary">
+                            <td data-label="Email" class="px-6 py-4 t-text-secondary">
                                 {{ $supplier->email ?? '—' }}
                             </td>
-                            <td class="px-6 py-4 t-text-secondary">
+                            <td data-label="Phone" class="px-6 py-4 t-text-secondary">
                                 {{ $supplier->phone ?? '—' }}
                             </td>
-                            <td class="px-6 py-4 text-right">
+                            <td data-label="Actions" class="px-6 py-4 text-right">
                                 <div class="flex items-center justify-end gap-3">
                                     <a href="{{ route('suppliers.edit', $supplier) }}" class="font-medium t-link transition-colors">Edit</a>
                                     <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" class="inline-block" onsubmit="return confirm('Are you sure you want to deactivate this supplier?');">

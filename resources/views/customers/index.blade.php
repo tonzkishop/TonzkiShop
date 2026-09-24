@@ -28,8 +28,8 @@
         </div>
 
         <!-- Table -->
-        <div class="overflow-x-auto -mx-6">
-            <table class="w-full text-sm text-left">
+        <div class="overflow-x-auto -mx-4 sm:-mx-6">
+            <table class="w-full text-sm text-left t-stack-table">
                 <thead class="text-xs uppercase t-table-head border-b">
                     <tr>
                         <th scope="col" class="px-6 py-3 font-semibold">Name</th>
@@ -43,24 +43,24 @@
                 <tbody>
                     @forelse($customers as $customer)
                         <tr class="t-table-row border-b">
-                            <td class="px-6 py-4 font-semibold t-text-heading">
+                            <td data-label="Name" class="px-6 py-4 font-semibold t-text-heading">
                                 <a href="{{ route('customers.show', $customer) }}" class="hover:text-[var(--color-accent)] transition-colors">
                                     {{ $customer->name }}
                                 </a>
                             </td>
-                            <td class="px-6 py-4 t-text-secondary">
+                            <td data-label="Email" class="px-6 py-4 t-text-secondary">
                                 {{ $customer->email ?? '—' }}
                             </td>
-                            <td class="px-6 py-4 t-text-secondary">
+                            <td data-label="Phone" class="px-6 py-4 t-text-secondary">
                                 {{ $customer->phone ?? '—' }}
                             </td>
-                            <td class="px-6 py-4 t-text-heading">
+                            <td data-label="Orders" class="px-6 py-4 t-text-heading">
                                 {{ $customer->order_count }}
                             </td>
-                            <td class="px-6 py-4 t-text-heading">
+                            <td data-label="Total Spent" class="px-6 py-4 t-text-heading">
                                 ${{ number_format($customer->total_spent, 2) }}
                             </td>
-                            <td class="px-6 py-4 text-right">
+                            <td data-label="Actions" class="px-6 py-4 text-right">
                                 <div class="flex items-center justify-end gap-3">
                                     <a href="{{ route('customers.edit', $customer) }}" class="font-medium t-link transition-colors">Edit</a>
                                     <form action="{{ route('customers.destroy', $customer) }}" method="POST" class="inline-block" onsubmit="return confirm('Are you sure you want to deactivate this customer?');">

@@ -1,4 +1,7 @@
-<aside class="w-64 t-sidebar flex flex-col h-full shrink-0 border-r">
+{{-- Drawer below lg (slides in over the content), permanent column at lg+ --}}
+<aside class="w-64 t-sidebar flex flex-col shrink-0 border-r t-sidebar-drawer
+              fixed inset-y-0 left-0 z-50 lg:static lg:z-auto lg:h-full lg:translate-x-0"
+       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
     <!-- Logo -->
     <div class="h-16 flex items-center px-6 border-b t-sidebar-border">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-3 text-white">
@@ -10,11 +13,18 @@
             </div>
             <span class="font-bold text-lg tracking-tight text-white">Tonzki MC Shop</span>
         </a>
+
+        <!-- Close drawer (mobile / tablet) -->
+        <button type="button" @click="sidebarOpen = false" class="ml-auto lg:hidden p-1 rounded-md text-white/70 hover:text-white hover:bg-white/10 transition-colors" aria-label="Close menu">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
     </div>
 
     <!-- Nav Links -->
     <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
-        <a href="{{ route('dashboard') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+        <a href="{{ route('dashboard') }}" @click="sidebarOpen = false" class="t-tap flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
             <svg class="w-5 h-5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
             </svg>
@@ -22,7 +32,7 @@
         </a>
         
         <!-- Inventory / Products -->
-        <a href="{{ route('inventory.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('inventory.*') ? 'active' : '' }}">
+        <a href="{{ route('inventory.index') }}" @click="sidebarOpen = false" class="t-tap flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('inventory.*') ? 'active' : '' }}">
             <svg class="w-5 h-5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
             </svg>
@@ -30,7 +40,7 @@
         </a>
 
         <!-- Sales -->
-        <a href="{{ route('sales.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('sales.*') ? 'active' : '' }}">
+        <a href="{{ route('sales.index') }}" @click="sidebarOpen = false" class="t-tap flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('sales.*') ? 'active' : '' }}">
             <svg class="w-5 h-5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
@@ -38,7 +48,7 @@
         </a>
 
         <!-- Suppliers -->
-        <a href="{{ route('suppliers.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('suppliers.*') ? 'active' : '' }}">
+        <a href="{{ route('suppliers.index') }}" @click="sidebarOpen = false" class="t-tap flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('suppliers.*') ? 'active' : '' }}">
             <svg class="w-5 h-5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
@@ -46,7 +56,7 @@
         </a>
 
         <!-- Customers -->
-        <a href="{{ route('customers.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('customers.*') ? 'active' : '' }}">
+        <a href="{{ route('customers.index') }}" @click="sidebarOpen = false" class="t-tap flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('customers.*') ? 'active' : '' }}">
             <svg class="w-5 h-5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
             </svg>
@@ -54,7 +64,7 @@
         </a>
 
         <!-- Reports -->
-        <a href="{{ route('reports.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('reports.*') ? 'active' : '' }}">
+        <a href="{{ route('reports.index') }}" @click="sidebarOpen = false" class="t-tap flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('reports.*') ? 'active' : '' }}">
             <svg class="w-5 h-5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
@@ -62,7 +72,7 @@
         </a>
 
         <!-- Settings -->
-        <a href="{{ route('settings.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('settings.*') ? 'active' : '' }}">
+        <a href="{{ route('settings.index') }}" @click="sidebarOpen = false" class="t-tap flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('settings.*') ? 'active' : '' }}">
             <svg class="w-5 h-5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />

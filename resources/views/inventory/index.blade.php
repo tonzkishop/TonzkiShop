@@ -87,7 +87,7 @@
     <!-- Table -->
     <x-card class="p-0">
         <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
+            <table class="w-full text-sm text-left t-stack-table">
                 <thead class="text-xs uppercase t-table-head border-b">
                     <tr>
                         <th scope="col" class="px-6 py-4 font-semibold tracking-wider">Product</th>
@@ -101,24 +101,24 @@
                 <tbody>
                     @forelse($products as $product)
                         <tr class="t-table-row border-b">
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="Product" class="px-6 py-4 whitespace-nowrap">
                                 <a href="{{ route('inventory.show', $product) }}" class="font-semibold t-text-primary hover:text-[var(--color-accent)] transition-colors">
                                     {{ $product->name }}
                                 </a>
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap t-text-secondary">
+                            <td data-label="SKU" class="px-6 py-4 whitespace-nowrap t-text-secondary">
                                 {{ $product->sku }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap t-text-secondary">
+                            <td data-label="Category" class="px-6 py-4 whitespace-nowrap t-text-secondary">
                                 {{ $product->category->name ?? '-' }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap t-text-secondary">
+                            <td data-label="Price" class="px-6 py-4 whitespace-nowrap t-text-secondary">
                                 ₱{{ number_format($product->price, 2) }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap t-text-primary font-medium">
+                            <td data-label="Stock" class="px-6 py-4 whitespace-nowrap t-text-primary font-medium">
                                 {{ $product->quantity }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
+                            <td data-label="Status" class="px-6 py-4 whitespace-nowrap">
                                 <x-status-badge :status="$product->stock_status" />
                             </td>
                         </tr>

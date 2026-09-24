@@ -104,7 +104,7 @@
         <x-card>
             <x-slot name="header">Purchase History</x-slot>
 
-            <div class="overflow-x-auto -mx-6">
+            <div class="overflow-x-auto -mx-4 sm:-mx-6">
                 <table class="w-full text-sm text-left t-text-muted">
                     <thead class="text-xs t-text-muted uppercase t-surface border-b t-border">
                         <tr>

@@ -76,7 +76,7 @@
                 Recent Sales
             </x-slot>
             
-            <div class="overflow-x-auto -mx-6">
+            <div class="overflow-x-auto -mx-4 sm:-mx-6">
                 <table class="w-full text-sm text-left">
                     <thead class="text-xs uppercase t-table-head border-b">
                         <tr>
