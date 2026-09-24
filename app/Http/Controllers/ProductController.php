@@ -11,33 +11,70 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'all');
-        $query = Product::with('category')->where('is_active', true);
 
-        if ($tab === 'in_stock') {
-            $query->whereColumn('quantity', '>', 'minimum_stock');
-        } elseif ($tab === 'low_stock') {
-            $query->whereColumn('quantity', '<=', 'minimum_stock')->where('quantity', '>', 0);
-        } elseif ($tab === 'out_of_stock') {
-            $query->where('quantity', '<=', 0);
-        }
-
-        if ($search = $request->query('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%");
-            });
-        }
-
-        $products = $query->orderBy('name')->paginate(10)->withQueryString();
-
-        $counts = [
-            'all' => Product::where('is_active', true)->count(),
-            'in_stock' => Product::where('is_active', true)->whereColumn('quantity', '>', 'minimum_stock')->count(),
-            'low_stock' => Product::where('is_active', true)->whereColumn('quantity', '<=', 'minimum_stock')->where('quantity', '>', 0)->count(),
-            'out_of_stock' => Product::where('is_active', true)->where('quantity', '<=', 0)->count(),
+        $filters = [
+            'search' => $request->query('search'),
+            'category_id' => $request->query('category_id'),
+            'min_price' => $request->query('min_price'),
+            'max_price' => $request->query('max_price'),
         ];
 
-        return view('inventory.index', compact('products', 'tab', 'counts'));
+        // Base query with the search / category / price filters applied.
+        // Shared by the listing and the tab counts so the badges match the results.
+        $base = function () use ($filters) {
+            $query = Product::where('is_active', true);
+
+            if ($filters['search']) {
+                $search = $filters['search'];
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('sku', 'like', "%{$search}%");
+                });
+            }
+
+            if (is_numeric($filters['category_id'])) {
+                $query->where('category_id', $filters['category_id']);
+            }
+
+            if (is_numeric($filters['min_price'])) {
+                $query->where('price', '>=', $filters['min_price']);
+            }
+
+            if (is_numeric($filters['max_price'])) {
+                $query->where('price', '<=', $filters['max_price']);
+            }
+
+            return $query;
+        };
+
+        // Narrow a query to one of the stock-status tabs.
+        $applyTab = function ($query, string $tab) {
+            return match ($tab) {
+                'in_stock' => $query->whereColumn('quantity', '>', 'minimum_stock'),
+                'low_stock' => $query->whereColumn('quantity', '<=', 'minimum_stock')->where('quantity', '>', 0),
+                'out_of_stock' => $query->where('quantity', '<=', 0),
+                default => $query,
+            };
+        };
+
+        $products = $applyTab($base()->with('category'), $tab)
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString();
+
+        $counts = [
+            'all' => $base()->count(),
+            'in_stock' => $applyTab($base(), 'in_stock')->count(),
+            'low_stock' => $applyTab($base(), 'low_stock')->count(),
+            'out_of_stock' => $applyTab($base(), 'out_of_stock')->count(),
+        ];
+
+        $categories = Category::orderBy('name')->get();
+
+        // Params the tab links and pagination must carry over.
+        $filterParams = array_filter($filters, fn ($v) => $v !== null && $v !== '');
+
+        return view('inventory.index', compact('products', 'tab', 'counts', 'categories', 'filterParams'));
     }
 
     public function create()
