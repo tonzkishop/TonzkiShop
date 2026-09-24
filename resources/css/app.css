@@ -553,6 +553,24 @@ body.themed {
   transition: transform 0.25s ease;
 }
 
+/* Below lg the drawer starts off-canvas in CSS — not via Alpine — so it is
+   already hidden on first paint and never flashes in before JS boots. */
+@media (max-width: 1023px) {
+  .t-sidebar-drawer {
+    transform: translateX(-100%);
+  }
+
+  .t-sidebar-drawer.is-open {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-sidebar-drawer {
+    transition: none;
+  }
+}
+
 /* Backdrop behind the mobile drawer */
 .t-backdrop {
   background-color: rgba(0, 0, 0, 0.5);

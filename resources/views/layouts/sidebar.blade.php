@@ -1,7 +1,7 @@
 {{-- Drawer below lg (slides in over the content), permanent column at lg+ --}}
 <aside class="w-64 t-sidebar flex flex-col shrink-0 border-r t-sidebar-drawer
-              fixed inset-y-0 left-0 z-50 lg:static lg:z-auto lg:h-full lg:translate-x-0"
-       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
+              fixed inset-y-0 left-0 z-50 lg:static lg:z-auto lg:h-full"
+       :class="sidebarOpen ? 'is-open' : ''">
     <!-- Logo -->
     <div class="h-16 flex items-center px-6 border-b t-sidebar-border">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-3 text-white">
