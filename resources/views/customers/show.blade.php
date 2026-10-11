@@ -1,162 +1,125 @@
 <x-app-layout>
-    <x-page-header title="Customer Details" subtitle="Customers / {{ $customer->name }}">
-        <a href="{{ route('customers.edit', $customer) }}" class="t-btn-accent px-4 py-2 rounded-lg font-medium text-sm transition-colors shadow-sm">
-            Edit Customer
-        </a>
+    @php
+        $totalSpent = $customer->total_spent;
+        $orderCount = $customer->order_count;
+        $completedCount = $recentSales->where('status', 'completed')->count();
+        $lastOrder = $recentSales->first();
+    @endphp
+
+    <x-page-header :title="$customer->name" :subtitle="'Customer since '.$customer->created_at->format('F Y')" :back="route('customers.index')" back-label="Customers">
+        <x-button variant="secondary" :href="route('customers.edit', $customer)">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+            Edit
+        </x-button>
+        <x-button :href="route('sales.create')">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            New sale
+        </x-button>
     </x-page-header>
 
-    @if(session('success'))
-        <div class="mb-6 p-4 t-success-bg border rounded-lg text-sm flex items-center gap-2">
-            <svg class="w-5 h-5 t-success shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-            {{ session('success') }}
-        </div>
-    @endif
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <!-- Customer Info -->
-        <x-card class="lg:col-span-2">
-            <x-slot name="header">Customer Information</x-slot>
-
-            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
-                <div>
-                    <dt class="text-xs font-semibold t-text-muted uppercase tracking-wider mb-1">Full Name</dt>
-                    <dd class="text-base font-medium t-text-heading">{{ $customer->name }}</dd>
-                </div>
-                <div>
-                    <dt class="text-xs font-semibold t-text-muted uppercase tracking-wider mb-1">Email</dt>
-                    <dd class="text-base t-text-heading">
-                        @if($customer->email)
-                            <a href="mailto:{{ $customer->email }}" class="t-link">{{ $customer->email }}</a>
-                        @else
-                            —
-                        @endif
-                    </dd>
-                </div>
-                <div>
-                    <dt class="text-xs font-semibold t-text-muted uppercase tracking-wider mb-1">Phone</dt>
-                    <dd class="text-base t-text-heading">
-                        @if($customer->phone)
-                            <a href="tel:{{ $customer->phone }}" class="t-link">{{ $customer->phone }}</a>
-                        @else
-                            —
-                        @endif
-                    </dd>
-                </div>
-                <div>
-                    <dt class="text-xs font-semibold t-text-muted uppercase tracking-wider mb-1">Status</dt>
-                    <dd>
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $customer->is_active ? 't-success-bg' : 't-danger-bg' }}">
-                            {{ $customer->is_active ? 'Active' : 'Inactive' }}
-                        </span>
-                    </dd>
-                </div>
-                <div class="sm:col-span-2">
-                    <dt class="text-xs font-semibold t-text-muted uppercase tracking-wider mb-1">Address</dt>
-                    <dd class="text-base t-text-heading">{{ $customer->address ?? '—' }}</dd>
-                </div>
-            </dl>
-        </x-card>
-
-        <!-- Stats Sidebar -->
-        <div class="space-y-6">
-            <x-card>
-                <x-slot name="header">Purchase Summary</x-slot>
-                <div class="space-y-4">
-                    <div class="border t-border rounded-lg p-4 relative">
-                        <div class="absolute top-4 right-4 w-2 h-2 rounded-full bg-blue-500"></div>
-                        <div class="text-xs font-semibold t-text-muted uppercase tracking-wider mb-1">Total Spent</div>
-                        <div class="text-2xl font-semibold t-text-heading">${{ number_format($customer->total_spent, 2) }}</div>
-                    </div>
-                    <div class="border t-border rounded-lg p-4 relative">
-                        <div class="absolute top-4 right-4 w-2 h-2 rounded-full bg-amber-500"></div>
-                        <div class="text-xs font-semibold t-text-muted uppercase tracking-wider mb-1">Total Orders</div>
-                        <div class="text-2xl font-semibold t-text-heading">{{ $customer->order_count }}</div>
-                    </div>
-                </div>
-                <div class="mt-4 text-xs t-text-muted space-y-1">
-                    <div>Customer since {{ $customer->created_at->format('M d, Y') }}</div>
-                    <div>Updated {{ $customer->updated_at->diffForHumans() }}</div>
-                </div>
-            </x-card>
-
-            <x-card>
-                <x-slot name="header">Actions</x-slot>
-                <div class="space-y-3">
-                    <a href="{{ route('customers.edit', $customer) }}" class="w-full inline-flex items-center justify-center px-4 py-2 border t-btn-secondary rounded-lg text-sm font-medium shadow-sm hover:bg-[var(--color-bg-hover)] transition-colors">
-                        <svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                        Edit Customer
-                    </a>
-                    <form action="{{ route('customers.destroy', $customer) }}" method="POST" onsubmit="return confirm('Are you sure you want to deactivate this customer?');">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="w-full inline-flex items-center justify-center px-4 py-2 border t-danger-bg rounded-lg text-sm font-medium shadow-sm transition-colors">
-                            <svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>
-                            Deactivate
-                        </button>
-                    </form>
-                </div>
-            </x-card>
-        </div>
+    <!-- Quick stats -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-4 sm:mb-6">
+        <x-stat-card label="Total spent" :value="\App\Support\Money::format($totalSpent)" tone="accent">
+            <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></x-slot>
+            completed orders only
+        </x-stat-card>
+        <x-stat-card label="Orders" :value="number_format($orderCount)" tone="success">
+            <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg></x-slot>
+            @if ($completedCount > 0)
+                avg @money($totalSpent / max($completedCount, 1)) per completed order
+            @endif
+        </x-stat-card>
+        <x-stat-card label="Last purchase" :value="$lastOrder ? $lastOrder->created_at->diffForHumans() : 'Never'" tone="neutral">
+            <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></x-slot>
+            @if ($lastOrder)
+                {{ $lastOrder->created_at->format('M j, Y') }}
+            @endif
+        </x-stat-card>
     </div>
 
-    <!-- Purchase History -->
-    <div class="mt-8">
-        <x-card>
-            <x-slot name="header">Purchase History</x-slot>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+        <!-- Contact -->
+        <div class="space-y-4 sm:space-y-6">
+            <x-card title="Contact">
+                <div class="flex items-center gap-3 mb-5">
+                    <x-avatar :name="$customer->name" size="lg" />
+                    <div class="min-w-0">
+                        <div class="font-semibold t-text-heading truncate">{{ $customer->name }}</div>
+                        <x-status-badge :status="$customer->is_active ? 'Active' : 'Inactive'" class="mt-1" />
+                    </div>
+                </div>
 
-            <div class="overflow-x-auto -mx-4 sm:-mx-6">
-                <table class="w-full text-sm text-left t-text-muted">
-                    <thead class="text-xs t-text-muted uppercase t-surface border-b t-border">
-                        <tr>
-                            <th scope="col" class="px-6 py-3 font-semibold">Order #</th>
-                            <th scope="col" class="px-6 py-3 font-semibold">Date</th>
-                            <th scope="col" class="px-6 py-3 font-semibold">Items</th>
-                            <th scope="col" class="px-6 py-3 font-semibold">Total</th>
-                            <th scope="col" class="px-6 py-3 font-semibold">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($recentSales as $sale)
-                            <tr class="t-table-row border-b transition-colors">
-                                <td class="px-6 py-4 font-semibold t-text-heading">
-                                    {{ $sale->order_number }}
-                                </td>
-                                <td class="px-6 py-4">
-                                    {{ $sale->created_at->format('M d, Y') }}
-                                </td>
-                                <td class="px-6 py-4">
-                                    {{ $sale->items->count() }} {{ Str::plural('item', $sale->items->count()) }}
-                                </td>
-                                <td class="px-6 py-4 t-text-heading font-medium">
-                                    ${{ number_format($sale->total, 2) }}
-                                </td>
-                                <td class="px-6 py-4">
-                                    @php
-                                        $statusClasses = match($sale->status) {
-                                            'completed' => 't-success-bg',
-                                            'pending' => 't-warning-bg',
-                                            'cancelled' => 't-danger-bg',
-                                            default => 't-badge',
-                                        };
-                                    @endphp
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusClasses }}">
-                                        {{ ucfirst($sale->status) }}
-                                    </span>
-                                </td>
+                <dl class="space-y-4 text-sm">
+                    <div>
+                        <dt class="text-xs t-text-muted">Email</dt>
+                        <dd class="mt-0.5">
+                            @if ($customer->email)
+                                <a href="mailto:{{ $customer->email }}" class="t-link break-all">{{ $customer->email }}</a>
+                            @else
+                                <span class="t-text-muted">Not provided</span>
+                            @endif
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs t-text-muted">Phone</dt>
+                        <dd class="mt-0.5">
+                            @if ($customer->phone)
+                                <a href="tel:{{ $customer->phone }}" class="t-link">{{ $customer->phone }}</a>
+                            @else
+                                <span class="t-text-muted">Not provided</span>
+                            @endif
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs t-text-muted">Address</dt>
+                        <dd class="mt-0.5 t-text-heading whitespace-pre-line">{{ $customer->address ?: '—' }}</dd>
+                    </div>
+                </dl>
+            </x-card>
+
+            <x-card>
+                <form action="{{ route('customers.destroy', $customer) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($customer->name) }}? They will be hidden from the directory.');">
+                    @csrf
+                    @method('DELETE')
+                    <div class="text-sm font-medium t-text-heading">Deactivate customer</div>
+                    <p class="mt-1 text-sm t-text-muted">Hides them from the directory and new sales. Past orders are kept.</p>
+                    <x-button type="submit" variant="secondary" size="sm" class="mt-3 hover:text-[var(--color-danger)]!">Deactivate</x-button>
+                </form>
+            </x-card>
+        </div>
+
+        <!-- Purchase history -->
+        <x-card class="lg:col-span-2" title="Purchase history" :description="$orderCount > $recentSales->count() ? 'Latest '.$recentSales->count().' of '.$orderCount.' orders' : null" :flush="true">
+            @if ($recentSales->isEmpty())
+                <x-empty-state title="No purchases yet" description="Orders for this customer will appear here.">
+                    <x-button size="sm" :href="route('sales.create')">New sale</x-button>
+                </x-empty-state>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="t-table t-stack-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Order</th>
+                                <th scope="col">Date</th>
+                                <th scope="col" class="t-num">Items</th>
+                                <th scope="col">Status</th>
+                                <th scope="col" class="t-num">Total</th>
                             </tr>
-                        @empty
-                            <tr class="t-table-row">
-                                <td colspan="5" class="px-6 py-12 text-center">
-                                    <div class="flex flex-col items-center justify-center">
-                                        <svg class="w-12 h-12 t-text-muted mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
-                                        <span class="t-text-muted font-medium">No purchase history yet.</span>
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            @foreach ($recentSales as $sale)
+                                <tr>
+                                    <td data-label="Order"><a href="{{ route('sales.show', $sale) }}" class="font-semibold t-text-heading hover:text-[var(--color-accent)]">{{ $sale->order_number }}</a></td>
+                                    <td data-label="Date" class="whitespace-nowrap">{{ $sale->created_at->format('M j, Y') }}</td>
+                                    <td data-label="Items" class="t-num">{{ $sale->items->sum('quantity') }}</td>
+                                    <td data-label="Status"><x-status-badge :status="$sale->status" /></td>
+                                    <td data-label="Total" class="t-num font-semibold t-text-heading whitespace-nowrap">@money($sale->total)</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
         </x-card>
     </div>
 </x-app-layout>

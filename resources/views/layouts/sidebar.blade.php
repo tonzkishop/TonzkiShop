@@ -5,12 +5,7 @@
     <!-- Logo -->
     <div class="h-16 flex items-center px-6 border-b t-sidebar-border">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-3 text-white">
-            <div class="w-8 h-8 rounded flex items-center justify-center font-bold text-white shadow" style="background-color: var(--color-sidebar-active-bg)">
-                <!-- Bike Icon -->
-                <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 17a2 2 0 100-4 2 2 0 000 4zM5 17a2 2 0 100-4 2 2 0 000 4zM15 13l-3-3m0 0l-3 3m3-3v8" />
-                </svg>
-            </div>
+            <x-brand-mark class="w-8 h-8" />
             <span class="font-bold text-lg tracking-tight text-white">Tonzki MC Shop</span>
         </a>
 

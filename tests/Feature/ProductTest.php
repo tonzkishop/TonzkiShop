@@ -1,0 +1,145 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class ProductTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function payload(Category $category, array $overrides = []): array
+    {
+        return array_merge([
+            'name' => 'Disc Rotor',
+            'sku' => 'DR-1',
+            'category_id' => $category->id,
+            'description' => '',
+            'price' => 500,
+            'cost' => 300,
+            'quantity' => 4,
+            'minimum_stock' => 2,
+            'status' => 'active',
+        ], $overrides);
+    }
+
+    public function test_photos_are_saved_when_creating_a_product(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+
+        $this->actingAs($user)->post(route('inventory.store'), $this->payload($category, [
+            'images' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
+        ]))->assertRedirect();
+
+        $product = Product::where('sku', 'DR-1')->firstOrFail();
+
+        // Uploads used to be silently discarded
+        $this->assertSame(2, $product->images()->count());
+        $this->assertSame(1, $product->images()->where('is_primary', true)->count());
+        foreach ($product->images as $image) {
+            Storage::disk('public')->assertExists($image->storage_path);
+        }
+
+        $this->actingAs($user)->get(route('inventory.show', $product))
+            ->assertOk()
+            ->assertSee($product->primary_image->public_url, false);
+    }
+
+    public function test_editing_appends_photos_and_keeps_the_primary(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+        $product = Product::factory()->for($category)->create(['sku' => 'DR-1']);
+        $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
+
+        $this->actingAs($user)->put(route('inventory.update', $product), $this->payload($category, [
+            'images' => [UploadedFile::fake()->image('c.jpg')],
+        ]))->assertRedirect();
+
+        $this->assertSame(2, $product->images()->count());
+        $this->assertSame('products/old.jpg', $product->fresh()->primary_image->storage_path);
+    }
+
+    public function test_non_image_uploads_are_rejected(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+
+        $this->actingAs($user)->post(route('inventory.store'), $this->payload($category, [
+            'images' => [UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')],
+        ]))->assertSessionHasErrors('images.0');
+
+        $this->assertDatabaseMissing('products', ['sku' => 'DR-1']);
+    }
+
+    public function test_low_stock_level_is_editable(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+        $product = Product::factory()->for($category)->create(['sku' => 'DR-1', 'minimum_stock' => 5]);
+
+        // It used to be a hidden field pinned to 5 on create
+        $this->actingAs($user)->get(route('inventory.edit', $product))
+            ->assertOk()
+            ->assertSee('id="minimum_stock"', false)
+            ->assertDontSee('type="hidden" name="minimum_stock"', false);
+
+        $this->actingAs($user)->put(route('inventory.update', $product), $this->payload($category, ['minimum_stock' => 12]))
+            ->assertRedirect();
+
+        $this->assertSame(12, $product->fresh()->minimum_stock);
+    }
+
+    public function test_product_page_has_no_placeholder_content(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::factory()->create(['description' => null]);
+
+        $this->actingAs($user)->get(route('inventory.show', $product))
+            ->assertOk()
+            ->assertSee('No description yet.')
+            ->assertDontSee('radial mount brake caliper')
+            ->assertDontSee('Warehouse A');
+    }
+
+    public function test_inventory_list_shows_its_header_actions(): void
+    {
+        $user = User::factory()->create();
+
+        // Buttons in the page header's "actions" slot used to be dropped
+        $this->actingAs($user)->get(route('inventory.index'))
+            ->assertOk()
+            ->assertSee(route('inventory.create'), false)
+            ->assertSee(route('inventory.export'), false);
+    }
+
+    public function test_inventory_filters_by_category_and_price(): void
+    {
+        $user = User::factory()->create();
+        $brakes = Category::factory()->create();
+        $tires = Category::factory()->create();
+        Product::factory()->for($brakes)->create(['sku' => 'CHEAP-1', 'price' => 50]);
+        Product::factory()->for($brakes)->create(['sku' => 'PRICEY-1', 'price' => 500]);
+        Product::factory()->for($tires)->create(['sku' => 'TIRE-1', 'price' => 80]);
+
+        $this->actingAs($user)->get(route('inventory.index', ['category_id' => $brakes->id, 'max_price' => 100]))
+            ->assertOk()
+            ->assertSee('CHEAP-1')
+            ->assertDontSee('PRICEY-1')
+            ->assertDontSee('TIRE-1');
+
+        // Garbage filter values are ignored, not fatal
+        $this->actingAs($user)->get(route('inventory.index', ['min_price' => 'abc', 'category_id' => 'x']))
+            ->assertOk();
+    }
+}

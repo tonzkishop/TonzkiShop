@@ -26,6 +26,15 @@ class ProductImage extends Model
     }
 
     /**
+     * Browser URL for the image on the public disk (requires `php artisan storage:link`).
+     * Built from the current request's host so it works on any port.
+     */
+    public function getPublicUrlAttribute(): string
+    {
+        return asset('storage/'.$this->storage_path);
+    }
+
+    /**
      * Get the product that owns the image.
      */
     public function product(): BelongsTo

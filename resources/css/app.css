@@ -166,11 +166,11 @@
 }
 
 [data-accent="emerald"] {
-  --color-accent: #059669;
-  --color-accent-hover: #047857;
+  --color-accent: #047857;
+  --color-accent-hover: #065f46;
   --color-accent-light: #d1fae5;
-  --color-accent-text: #065f46;
-  --color-sidebar-active-bg: #059669;
+  --color-accent-text: #064e3b;
+  --color-sidebar-active-bg: #047857;
 }
 [data-theme="dark"][data-accent="emerald"] {
   --color-accent-light: #064e3b;
@@ -220,434 +220,1034 @@
 [data-theme="eye-care"][data-accent="rose"]    { --color-accent-light: #f3e2df; }
 [data-theme="eye-care"][data-accent="amber"]   { --color-accent-light: #f5ecd5; }
 
-/* ============================================================
-   THEMED COMPONENT CLASSES
-   Apply CSS variables to the main layout elements
-   ============================================================ */
+/* Component classes live in the components layer so Tailwind utilities
+   (including hover:/focus: variants) can override them when combined. */
+@layer components {
+  /* ============================================================
+     THEMED COMPONENT CLASSES
+     Apply CSS variables to the main layout elements
+     ============================================================ */
 
-/* Body / Root */
-body.themed {
-  background-color: var(--color-bg-body);
-  color: var(--color-text-primary);
-  transition: var(--theme-transition);
-}
-
-/* Cards */
-.t-card {
-  background-color: var(--color-bg-card);
-  border-color: var(--color-border);
-  box-shadow: 0 1px 3px var(--color-shadow);
-  transition: var(--theme-transition);
-}
-
-.t-card-header {
-  color: var(--color-text-heading);
-  border-color: var(--color-border);
-}
-
-/* Header bar */
-.t-header {
-  background-color: var(--color-bg-header);
-  border-color: var(--color-border);
-  transition: var(--theme-transition);
-}
-
-/* Sidebar */
-.t-sidebar {
-  background-color: var(--color-sidebar-bg);
-  border-color: var(--color-sidebar-border);
-  color: var(--color-sidebar-text);
-  transition: var(--theme-transition);
-}
-
-.t-sidebar-link {
-  color: var(--color-sidebar-text);
-  transition: var(--theme-transition);
-}
-
-.t-sidebar-link:hover {
-  background-color: var(--color-sidebar-hover);
-  color: #ffffff;
-}
-
-.t-sidebar-link.active {
-  background-color: var(--color-sidebar-active-bg);
-  color: var(--color-sidebar-active-text);
-}
-
-.t-sidebar-border {
-  border-color: var(--color-sidebar-border);
-}
-
-/* Text utilities */
-.t-text-primary {
-  color: var(--color-text-primary);
-}
-
-.t-text-secondary {
-  color: var(--color-text-secondary);
-}
-
-.t-text-muted {
-  color: var(--color-text-muted);
-}
-
-.t-text-heading {
-  color: var(--color-text-heading);
-}
-
-.t-text-label {
-  color: var(--color-text-card-label);
-}
-
-/* Inputs */
-.t-input {
-  background-color: var(--color-bg-input);
-  border-color: var(--color-border);
-  color: var(--color-text-primary);
-  transition: var(--theme-transition);
-}
-
-.t-input:focus {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 1px var(--color-accent);
-}
-
-.t-input::placeholder {
-  color: var(--color-text-muted);
-}
-
-.t-input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Native <option> in dark mode */
-[data-theme="dark"] option {
-  background-color: var(--color-bg-input);
-  color: var(--color-text-primary);
-}
-
-/* Form labels */
-.t-label {
-  color: var(--color-text-secondary);
-}
-
-/* Error / danger text */
-.t-danger {
-  color: var(--color-danger);
-}
-
-.t-warning {
-  color: var(--color-warning);
-}
-
-/* Accent text link */
-.t-link {
-  color: var(--color-accent);
-  transition: var(--theme-transition);
-}
-
-.t-link:hover {
-  color: var(--color-accent-hover);
-  text-decoration: underline;
-}
-
-/* Secondary / outline button */
-.t-btn-secondary {
-  background-color: var(--color-bg-card);
-  border-color: var(--color-border);
-  color: var(--color-text-secondary);
-  transition: var(--theme-transition);
-}
-
-.t-btn-secondary:hover {
-  background-color: var(--color-bg-hover);
-  color: var(--color-text-primary);
-}
-
-/* Danger button */
-.t-btn-danger {
-  background-color: var(--color-danger);
-  color: #ffffff;
-  transition: var(--theme-transition);
-}
-
-.t-btn-danger:hover {
-  filter: brightness(0.9);
-}
-
-/* Avatar circle */
-.t-avatar {
-  background-color: var(--color-accent-light);
-  color: var(--color-accent-text);
-}
-
-/* Accent-tinted chip (icon backgrounds, highlighted totals) */
-.t-accent-bg {
-  background-color: var(--color-accent-light);
-  color: var(--color-accent-text);
-}
-
-.t-accent {
-  color: var(--color-accent);
-}
-
-/* Dashed dropzone border */
-.t-dashed {
-  border-color: var(--color-border);
-}
-
-.t-dashed:hover {
-  border-color: var(--color-accent);
-}
-
-/* Horizontal divider */
-.t-divider {
-  border-color: var(--color-border-light);
-}
-
-/* Progress bar track / fill */
-.t-progress-track {
-  background-color: var(--color-bg-badge);
-}
-
-.t-progress-fill {
-  background-color: var(--color-accent);
-}
-
-/* Subtle surface (bg-gray-50 replacement) */
-.t-surface {
-  background-color: var(--color-bg-hover);
-}
-
-/* Accent-ring focus for swatches */
-.t-ring-accent {
-  box-shadow: 0 0 0 2px var(--color-bg-card), 0 0 0 4px var(--color-accent);
-}
-
-/* Tables */
-.t-table-head {
-  background-color: var(--color-bg-table-head);
-  color: var(--color-text-muted);
-  border-color: var(--color-border);
-}
-
-.t-table-row {
-  background-color: var(--color-bg-card);
-  border-color: var(--color-border-light);
-  color: var(--color-text-secondary);
-  transition: var(--theme-transition);
-}
-
-.t-table-row:hover {
-  background-color: var(--color-bg-table-row-hover);
-}
-
-/* Dropdowns */
-.t-dropdown {
-  background-color: var(--color-bg-dropdown);
-  border-color: var(--color-border);
-  box-shadow: 0 10px 25px var(--color-shadow-lg);
-}
-
-.t-dropdown-item {
-  color: var(--color-text-secondary);
-}
-
-.t-dropdown-item:hover {
-  background-color: var(--color-bg-hover);
-  color: var(--color-text-primary);
-}
-
-/* Borders */
-.t-border {
-  border-color: var(--color-border);
-}
-
-.t-border-light {
-  border-color: var(--color-border-light);
-}
-
-/* Badges */
-.t-badge {
-  background-color: var(--color-bg-badge);
-  color: var(--color-text-secondary);
-}
-
-/* Accent button */
-.t-btn-accent {
-  background-color: var(--color-accent);
-  color: #ffffff;
-  transition: var(--theme-transition);
-}
-
-.t-btn-accent:hover {
-  background-color: var(--color-accent-hover);
-}
-
-/* Status badges */
-.t-success {
-  color: var(--color-success);
-}
-
-.t-success-bg {
-  background-color: var(--color-success-bg);
-  border-color: var(--color-success-border);
-  color: var(--color-success);
-}
-
-.t-danger-bg {
-  background-color: var(--color-danger-bg);
-  border-color: var(--color-danger-border);
-  color: var(--color-danger);
-}
-
-.t-warning-bg {
-  background-color: var(--color-warning-bg);
-  border-color: var(--color-warning-border);
-  color: var(--color-warning);
-}
-
-/* Scrollbar styling for dark mode */
-[data-theme="dark"] ::-webkit-scrollbar {
-  width: 8px;
-}
-
-[data-theme="dark"] ::-webkit-scrollbar-track {
-  background: #1e293b;
-}
-
-[data-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: #475569;
-  border-radius: 4px;
-}
-
-[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
-}
-
-/* Theme picker panel animation */
-.theme-panel-enter {
-  animation: slideIn 0.2s ease-out;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.95);
+  /* Body / Root */
+  body.themed {
+    background-color: var(--color-bg-body);
+    color: var(--color-text-primary);
+    transition: var(--theme-transition);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+
+  /* Cards */
+  .t-card {
+    background-color: var(--color-bg-card);
+    border-color: var(--color-border);
+    box-shadow: 0 1px 3px var(--color-shadow);
+    transition: var(--theme-transition);
   }
-}
 
-/* ============================================================
-   RESPONSIVE — mobile (<768px) and tablet (768–1023px)
-   The sidebar is a slide-in drawer below lg; permanent at lg+.
-   ============================================================ */
+  .t-card-header {
+    color: var(--color-text-heading);
+    border-color: var(--color-border);
+  }
 
-/* Sidebar drawer motion */
-.t-sidebar-drawer {
-  transition: transform 0.25s ease;
-}
+  /* Header bar */
+  .t-header {
+    background-color: var(--color-bg-header);
+    border-color: var(--color-border);
+    transition: var(--theme-transition);
+  }
 
-/* Below lg the drawer starts off-canvas in CSS — not via Alpine — so it is
-   already hidden on first paint and never flashes in before JS boots. */
-@media (max-width: 1023px) {
+  /* Sidebar */
+  .t-sidebar {
+    background-color: var(--color-sidebar-bg);
+    border-color: var(--color-sidebar-border);
+    color: var(--color-sidebar-text);
+    transition: var(--theme-transition);
+  }
+
+  .t-sidebar-link {
+    color: var(--color-sidebar-text);
+    transition: var(--theme-transition);
+  }
+
+  .t-sidebar-link:hover {
+    background-color: var(--color-sidebar-hover);
+    color: #ffffff;
+  }
+
+  .t-sidebar-link.active {
+    background-color: var(--color-sidebar-active-bg);
+    color: var(--color-sidebar-active-text);
+  }
+
+  .t-sidebar-border {
+    border-color: var(--color-sidebar-border);
+  }
+
+  /* Text utilities */
+  .t-text-primary {
+    color: var(--color-text-primary);
+  }
+
+  .t-text-secondary {
+    color: var(--color-text-secondary);
+  }
+
+  .t-text-muted {
+    color: var(--color-text-muted);
+  }
+
+  .t-text-heading {
+    color: var(--color-text-heading);
+  }
+
+  .t-text-label {
+    color: var(--color-text-card-label);
+  }
+
+  /* Inputs */
+  .t-input {
+    background-color: var(--color-bg-input);
+    border-color: var(--color-border);
+    color: var(--color-text-primary);
+    transition: var(--theme-transition);
+  }
+
+  .t-input:focus {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent);
+  }
+
+  .t-input::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  .t-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* Native <option> in dark mode */
+  [data-theme="dark"] option {
+    background-color: var(--color-bg-input);
+    color: var(--color-text-primary);
+  }
+
+  /* Form labels */
+  .t-label {
+    color: var(--color-text-secondary);
+  }
+
+  /* Error / danger text */
+  .t-danger {
+    color: var(--color-danger);
+  }
+
+  .t-warning {
+    color: var(--color-warning);
+  }
+
+  /* Accent text link */
+  /* Uses the hover tone, not the base accent: the base fails AA (4.5:1) for small
+     text on some accents (emerald, and rose on eye-care). */
+  .t-link {
+    color: var(--color-accent-hover);
+    transition: var(--theme-transition);
+  }
+
+  .t-link:hover {
+    color: var(--color-accent-text);
+    text-decoration: underline;
+  }
+
+  /* On dark surfaces the base accent is too dim for small text; use its light tone */
+  [data-theme="dark"] .t-link,
+  [data-theme="dark"] .t-link:hover {
+    color: var(--color-accent-text);
+  }
+
+  /* Secondary / outline button */
+  .t-btn-secondary {
+    background-color: var(--color-bg-card);
+    border-color: var(--color-border);
+    color: var(--color-text-secondary);
+    transition: var(--theme-transition);
+  }
+
+  .t-btn-secondary:hover {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text-primary);
+  }
+
+  /* Danger button */
+  .t-btn-danger {
+    background-color: var(--color-danger);
+    color: #ffffff;
+    transition: var(--theme-transition);
+  }
+
+  .t-btn-danger:hover {
+    filter: brightness(0.9);
+  }
+
+  /* Avatar circle */
+  .t-avatar {
+    background-color: var(--color-accent-light);
+    color: var(--color-accent-text);
+  }
+
+  /* Accent-tinted chip (icon backgrounds, highlighted totals) */
+  .t-accent-bg {
+    background-color: var(--color-accent-light);
+    color: var(--color-accent-text);
+  }
+
+  .t-accent {
+    color: var(--color-accent);
+  }
+
+  /* Dashed dropzone border */
+  .t-dashed {
+    border-color: var(--color-border);
+  }
+
+  .t-dashed:hover {
+    border-color: var(--color-accent);
+  }
+
+  /* Horizontal divider */
+  .t-divider {
+    border-color: var(--color-border-light);
+  }
+
+  /* Progress bar track / fill */
+  .t-progress-track {
+    background-color: var(--color-bg-badge);
+  }
+
+  .t-progress-fill {
+    background-color: var(--color-accent);
+  }
+
+  /* Subtle surface (bg-gray-50 replacement) */
+  .t-surface {
+    background-color: var(--color-bg-hover);
+  }
+
+  /* Accent-ring focus for swatches */
+  .t-ring-accent {
+    box-shadow: 0 0 0 2px var(--color-bg-card), 0 0 0 4px var(--color-accent);
+  }
+
+  /* Tables */
+  .t-table-head {
+    background-color: var(--color-bg-table-head);
+    color: var(--color-text-muted);
+    border-color: var(--color-border);
+  }
+
+  .t-table-row {
+    background-color: var(--color-bg-card);
+    border-color: var(--color-border-light);
+    color: var(--color-text-secondary);
+    transition: var(--theme-transition);
+  }
+
+  .t-table-row:hover {
+    background-color: var(--color-bg-table-row-hover);
+  }
+
+  /* Dropdowns */
+  .t-dropdown {
+    background-color: var(--color-bg-dropdown);
+    border-color: var(--color-border);
+    box-shadow: 0 10px 25px var(--color-shadow-lg);
+  }
+
+  .t-dropdown-item {
+    color: var(--color-text-secondary);
+  }
+
+  .t-dropdown-item:hover {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text-primary);
+  }
+
+  /* Borders */
+  .t-border {
+    border-color: var(--color-border);
+  }
+
+  .t-border-light {
+    border-color: var(--color-border-light);
+  }
+
+  /* Badges */
+  .t-badge {
+    background-color: var(--color-bg-badge);
+    color: var(--color-text-secondary);
+  }
+
+  /* Accent button */
+  .t-btn-accent {
+    background-color: var(--color-accent);
+    color: #ffffff;
+    transition: var(--theme-transition);
+  }
+
+  .t-btn-accent:hover {
+    background-color: var(--color-accent-hover);
+  }
+
+  /* Status badges */
+  .t-success {
+    color: var(--color-success);
+  }
+
+  .t-success-bg {
+    background-color: var(--color-success-bg);
+    border-color: var(--color-success-border);
+    color: var(--color-success);
+  }
+
+  .t-danger-bg {
+    background-color: var(--color-danger-bg);
+    border-color: var(--color-danger-border);
+    color: var(--color-danger);
+  }
+
+  .t-warning-bg {
+    background-color: var(--color-warning-bg);
+    border-color: var(--color-warning-border);
+    color: var(--color-warning);
+  }
+
+  /* Scrollbar styling for dark mode */
+  [data-theme="dark"] ::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  [data-theme="dark"] ::-webkit-scrollbar-track {
+    background: #1e293b;
+  }
+
+  [data-theme="dark"] ::-webkit-scrollbar-thumb {
+    background: #475569;
+    border-radius: 4px;
+  }
+
+  [data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+  }
+
+  /* Theme picker panel animation */
+  .theme-panel-enter {
+    animation: slideIn 0.2s ease-out;
+  }
+
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* ============================================================
+     RESPONSIVE — mobile (<768px) and tablet (768–1023px)
+     The sidebar is a slide-in drawer below lg; permanent at lg+.
+     ============================================================ */
+
+  /* Sidebar drawer motion */
   .t-sidebar-drawer {
-    transform: translateX(-100%);
+    transition: transform 0.25s ease;
   }
 
-  .t-sidebar-drawer.is-open {
-    transform: translateX(0);
-  }
-}
+  /* Below lg the drawer starts off-canvas in CSS — not via Alpine — so it is
+     already hidden on first paint and never flashes in before JS boots. */
+  @media (max-width: 1023px) {
+    .t-sidebar-drawer {
+      transform: translateX(-100%);
+    }
 
-@media (prefers-reduced-motion: reduce) {
-  .t-sidebar-drawer {
-    transition: none;
-  }
-}
-
-/* Backdrop behind the mobile drawer */
-.t-backdrop {
-  background-color: rgba(0, 0, 0, 0.5);
-}
-
-/* ---- Stacked tables ----
-   Below md, turn a wide data table into one card per row.
-   Each <td> needs data-label="Column name"; cells marked
-   data-stack-hide are dropped on small screens. */
-@media (max-width: 767px) {
-  .t-stack-table,
-  .t-stack-table tbody,
-  .t-stack-table tr,
-  .t-stack-table td {
-    display: block;
-    width: 100%;
+    .t-sidebar-drawer.is-open {
+      transform: translateX(0);
+    }
   }
 
-  .t-stack-table thead {
+  @media (prefers-reduced-motion: reduce) {
+    .t-sidebar-drawer {
+      transition: none;
+    }
+  }
+
+  /* Backdrop behind the mobile drawer */
+  .t-backdrop {
+    background-color: rgba(0, 0, 0, 0.5);
+  }
+
+  /* ---- Stacked tables ----
+     Below md, turn a wide data table into one card per row.
+     Each <td> needs data-label="Column name"; cells marked
+     data-stack-hide are dropped on small screens. */
+  @media (max-width: 767px) {
+    .t-stack-table,
+    .t-stack-table tbody,
+    .t-stack-table tr,
+    .t-stack-table td {
+      display: block;
+      width: 100%;
+    }
+
+    .t-stack-table thead {
+      display: none;
+    }
+
+    .t-stack-table tr {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .t-stack-table tr:last-child {
+      border-bottom: 0;
+    }
+
+    .t-stack-table td {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.5rem 1rem !important;
+      text-align: right;
+      white-space: normal !important;
+    }
+
+    /* Column name shown inline on the left of each value */
+    .t-stack-table td[data-label]::before {
+      content: attr(data-label);
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-text-muted);
+      text-align: left;
+      flex-shrink: 0;
+    }
+
+    /* First cell reads as the row's title */
+    .t-stack-table td:first-child {
+      font-size: 1rem;
+      padding-top: 0.75rem !important;
+    }
+
+    .t-stack-table td[data-stack-hide] {
+      display: none;
+    }
+
+    /* Empty-state cell keeps its centered layout */
+    .t-stack-table td[colspan] {
+      display: block;
+      text-align: center;
+    }
+
+    .t-stack-table td[colspan]::before {
+      content: none;
+    }
+  }
+
+  /* Tap targets stay comfortable on touch screens */
+  @media (max-width: 767px) {
+    .t-tap {
+      min-height: 44px;
+    }
+  }
+
+  /* ============================================================
+     LOADING — splash screen + page-transition progress bar
+     ============================================================ */
+
+  /* Splash is hidden unless the head script marked this as the
+     session's first load, so it can never flash on later pages. */
+  .app-splash {
     display: none;
   }
 
-  .t-stack-table tr {
-    padding: 0.5rem 0;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .t-stack-table tr:last-child {
-    border-bottom: 0;
-  }
-
-  .t-stack-table td {
+  html[data-splash] .app-splash {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.5rem 1rem !important;
-    text-align: right;
-    white-space: normal !important;
+    justify-content: center;
+    gap: 1.5rem;
+    background-color: var(--color-bg-body);
+    transition: opacity 0.35s ease, visibility 0.35s ease;
   }
 
-  /* Column name shown inline on the left of each value */
-  .t-stack-table td[data-label]::before {
-    content: attr(data-label);
+  html[data-splash] .app-splash.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  /* Soft ping ring around the brand mark */
+  .splash-mark {
+    position: relative;
+  }
+
+  .splash-mark::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+    border-radius: 1.5rem;
+    border: 2px solid var(--color-accent);
+    opacity: 0;
+    animation: splash-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes splash-ping {
+    0%   { transform: scale(0.85); opacity: 0.6; }
+    100% { transform: scale(1.35); opacity: 0; }
+  }
+
+  /* Indeterminate bar under the name */
+  .splash-track {
+    position: relative;
+    width: 140px;
+    height: 3px;
+    border-radius: 9999px;
+    background-color: var(--color-border);
+    overflow: hidden;
+  }
+
+  .splash-track::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 40%;
+    border-radius: inherit;
+    background-color: var(--color-accent);
+    animation: splash-slide 1.1s ease-in-out infinite;
+  }
+
+  @keyframes splash-slide {
+    0%   { left: -40%; }
+    100% { left: 100%; }
+  }
+
+  /* Top progress bar shown while navigating / submitting */
+  .page-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 9999;
+    width: 0;
+    height: 3px;
+    background-color: var(--color-accent);
+    box-shadow: 0 0 8px var(--color-accent);
+    opacity: 0;
+    pointer-events: none;
+    transition: width 0.3s ease, opacity 0.3s ease;
+  }
+
+  .page-progress.is-active {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .splash-mark::after,
+    .splash-track::before {
+      animation: none;
+    }
+
+    .splash-track::before {
+      left: 0;
+      width: 100%;
+      opacity: 0.6;
+    }
+
+    .page-progress,
+    html[data-splash] .app-splash {
+      transition: none;
+    }
+  }
+
+  /* ============================================================
+     AUTH — brand panel on the login / guest screens
+     Uses the sidebar palette so it matches the app shell.
+     ============================================================ */
+
+  .t-brand-panel {
+    background-color: var(--color-sidebar-bg);
+    color: var(--color-sidebar-text);
+    background-image:
+      radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--color-accent) 38%, transparent), transparent 55%),
+      radial-gradient(circle at 90% 95%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 50%);
+  }
+
+  /* Accent text that stays readable on the dark brand panel */
+  .t-brand-highlight {
+    color: color-mix(in srgb, var(--color-accent) 55%, #ffffff);
+  }
+
+  .t-brand-feature-icon {
+    background-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    color: color-mix(in srgb, var(--color-accent) 45%, #ffffff);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+
+  /* ============================================================
+     DESIGN SYSTEM — shared building blocks for page content
+     ============================================================ */
+
+  /* ---- Buttons ----
+     .t-btn is the shape; pair it with a variant (.t-btn-accent,
+     .t-btn-secondary, .t-btn-danger, .t-btn-ghost). */
+  .t-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: var(--theme-transition), filter 0.15s ease;
+  }
+
+  .t-btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .t-btn:disabled,
+  .t-btn[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .t-btn-sm {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  .t-btn-lg {
+    padding: 0.75rem 1.25rem;
+    font-size: 0.9375rem;
+  }
+
+  .t-btn-secondary {
+    border-color: var(--color-border);
+    box-shadow: 0 1px 2px var(--color-shadow);
+  }
+
+  .t-btn-ghost {
+    background-color: transparent;
+    color: var(--color-text-secondary);
+  }
+
+  .t-btn-ghost:hover {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text-primary);
+  }
+
+  /* ---- Inputs: visible focus ring + hover ---- */
+  .t-input:hover:not(:focus):not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-border) 60%, var(--color-text-muted));
+  }
+
+  .t-input:focus {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
+  /* Form field label + hint */
+  .t-field-label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+  }
+
+  .t-field-hint {
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+
+  /* ---- Tables ---- */
+  .t-table {
+    width: 100%;
+    font-size: 0.875rem;
+    text-align: left;
+  }
+
+  .t-table thead th {
+    padding: 0.75rem 1.5rem;
     font-size: 0.7rem;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
     color: var(--color-text-muted);
-    text-align: left;
-    flex-shrink: 0;
+    background-color: var(--color-bg-table-head);
+    border-bottom: 1px solid var(--color-border);
   }
 
-  /* First cell reads as the row's title */
-  .t-stack-table td:first-child {
-    font-size: 1rem;
-    padding-top: 0.75rem !important;
+  .t-table tbody td {
+    padding: 0.875rem 1.5rem;
+    color: var(--color-text-secondary);
+    border-bottom: 1px solid var(--color-border-light);
+    vertical-align: middle;
   }
 
-  .t-stack-table td[data-stack-hide] {
+  .t-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .t-table tbody tr {
+    transition: background-color 0.15s ease;
+  }
+
+  .t-table tbody tr:hover {
+    background-color: var(--color-bg-table-row-hover);
+  }
+
+  .t-table .t-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- Tabs (underline style, horizontally scrollable) ---- */
+  .t-tabs {
+    display: flex;
+    gap: 1.5rem;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--color-border);
+    scrollbar-width: none;
+  }
+
+  .t-tabs::-webkit-scrollbar {
     display: none;
   }
 
-  /* Empty-state cell keeps its centered layout */
-  .t-stack-table td[colspan] {
-    display: block;
-    text-align: center;
+  .t-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.125rem 0.75rem;
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+    transition: color 0.15s ease, border-color 0.15s ease;
   }
 
-  .t-stack-table td[colspan]::before {
-    content: none;
+  .t-tab:hover {
+    color: var(--color-text-primary);
+  }
+
+  .t-tab[aria-current="page"] {
+    color: var(--color-text-primary);
+    border-bottom-color: var(--color-accent);
+  }
+
+  .t-tab-count {
+    min-width: 1.5rem;
+    padding: 0.0625rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    text-align: center;
+    background-color: var(--color-bg-badge);
+    color: var(--color-text-secondary);
+  }
+
+  .t-tab[aria-current="page"] .t-tab-count {
+    background-color: var(--color-accent-light);
+    color: var(--color-accent-text);
+  }
+
+  /* ---- Segmented control (Reports tabs, view switches) ---- */
+  .t-segmented {
+    display: inline-flex;
+    padding: 0.25rem;
+    gap: 0.25rem;
+    border-radius: 0.625rem;
+    background-color: var(--color-bg-badge);
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .t-segment {
+    padding: 0.375rem 0.875rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--color-text-secondary);
+    transition: var(--theme-transition);
+  }
+
+  .t-segment:hover {
+    color: var(--color-text-primary);
+  }
+
+  .t-segment[aria-current="page"] {
+    background-color: var(--color-bg-card);
+    color: var(--color-text-heading);
+    box-shadow: 0 1px 3px var(--color-shadow-lg);
+  }
+
+  /* ---- Tone tiles: icon squares and soft chips ---- */
+  .t-tone-accent  { background-color: var(--color-accent-light); color: var(--color-accent-text); }
+  .t-tone-success { background-color: var(--color-success-bg);   color: var(--color-success); }
+  .t-tone-warning { background-color: var(--color-warning-bg);   color: var(--color-warning); }
+  .t-tone-danger  { background-color: var(--color-danger-bg);    color: var(--color-danger); }
+  .t-tone-neutral { background-color: var(--color-bg-badge);     color: var(--color-text-secondary); }
+
+  /* Status dot inside badges */
+  .t-dot {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: currentColor;
+    flex-shrink: 0;
+  }
+
+  /* Definition list rows (detail pages) */
+  .t-dl-row {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.875rem 0;
+    border-bottom: 1px solid var(--color-border-light);
+  }
+
+  .t-dl-row:last-child {
+    border-bottom: 0;
+  }
+
+  @media (min-width: 640px) {
+    .t-dl-row {
+      grid-template-columns: 10rem 1fr;
+      gap: 1rem;
+    }
+  }
+
+  .t-dl-term {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+
+  .t-dl-value {
+    font-size: 0.875rem;
+    color: var(--color-text-heading);
+    word-break: break-word;
+  }
+
+  /* ---- Dashboard bar chart (pure CSS, themed) ---- */
+  .t-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 15rem;
+  }
+
+  .t-bar-col {
+    position: relative;
+    flex: 1 1 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .t-bar {
+    position: relative;
+    width: 100%;
+    min-height: 2px;
+    border-radius: 0.375rem 0.375rem 0.125rem 0.125rem;
+    background-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
+    transition: background-color 0.15s ease, height 0.5s ease;
+  }
+
+  .t-bar-col:hover .t-bar,
+  .t-bar-col:focus-visible .t-bar,
+  .t-bar.is-current {
+    background-color: var(--color-accent);
+  }
+
+  .t-bar-tip {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 0.25rem);
+    transform: translateX(-50%);
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    pointer-events: none;
+    background-color: var(--color-text-heading);
+    color: var(--color-bg-card);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    z-index: 10;
+  }
+
+  .t-bar-col:hover .t-bar-tip,
+  .t-bar-col:focus-visible .t-bar-tip {
+    opacity: 1;
+  }
+
+  .t-bar-col:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 0.375rem;
+  }
+
+  /* Standard form control shape — pair with .t-input for colors */
+  .t-control {
+    display: block;
+    width: 100%;
+    padding: 0.5625rem 0.75rem;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  textarea.t-control {
+    min-height: 5.5rem;
+    resize: vertical;
+  }
+
+  /* Input with a leading icon or currency symbol */
+  .t-control-icon {
+    padding-left: 2.25rem;
+  }
+
+  /* Stacked mobile tables: one divider per row, not per field */
+  @media (max-width: 767px) {
+    .t-stack-table.t-table tbody td {
+      border-bottom: 0;
+    }
+
+    .t-stack-table.t-table tbody tr:hover {
+      background-color: transparent;
+    }
+  }
+
+  /* ---- Print: just the page content (e.g. sale receipts) ---- */
+  @media print {
+    aside,
+    header,
+    #page-progress,
+    #app-splash,
+    [data-print-hide] {
+      display: none !important;
+    }
+
+    body.themed {
+      display: block !important;
+      height: auto !important;
+      overflow: visible !important;
+      background: #ffffff !important;
+    }
+
+    body.themed > div,
+    main {
+      height: auto !important;
+      overflow: visible !important;
+      padding: 0 !important;
+    }
+
+    .t-card {
+      box-shadow: none !important;
+      break-inside: avoid;
+    }
+  }
+
+
+  /* Larger control (e.g. the point-of-sale search) */
+  .t-control-lg {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    font-size: 1rem;
+  }
+
+  /* ---- Switch: a native checkbox styled as a toggle (still submits normally) ---- */
+  .t-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    background-color: var(--color-border);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+
+  .t-switch::after {
+    content: "";
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.1875rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 0.2s ease;
+  }
+
+  .t-switch:checked {
+    background-color: var(--color-accent);
+  }
+
+  .t-switch:checked::after {
+    transform: translateX(1.25rem);
+  }
+
+  .t-switch:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .t-switch,
+    .t-switch::after {
+      transition: none;
+    }
   }
 }
 
-/* Tap targets stay comfortable on touch screens */
-@media (max-width: 767px) {
-  .t-tap {
-    min-height: 44px;
+/* Paper is white: always print with the light palette, whatever the screen theme */
+@media print {
+  html[data-theme] {
+    color-scheme: light;
+    --color-bg-body: #ffffff;
+    --color-bg-card: #ffffff;
+    --color-bg-hover: #f1f5f9;
+    --color-bg-table-head: #f8fafc;
+    --color-bg-table-row-hover: #ffffff;
+    --color-bg-badge: #f1f5f9;
+    --color-text-primary: #0f172a;
+    --color-text-secondary: #475569;
+    --color-text-muted: #64748b;
+    --color-text-heading: #0f172a;
+    --color-border: #e2e8f0;
+    --color-border-light: #f1f5f9;
   }
 }

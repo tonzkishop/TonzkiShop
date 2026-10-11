@@ -10,6 +10,12 @@ use Illuminate\Support\Facades\DB;
 
 class SaleService
 {
+    /**
+     * Sales tax applied to every order. The New Sale screen reads this too,
+     * so the total shown at the counter always matches what's charged.
+     */
+    public const TAX_RATE = 0.08;
+
     public function createSale(array $data, int $userId): Sale
     {
         return DB::transaction(function () use ($data, $userId) {
@@ -52,8 +58,7 @@ class SaleService
                 // We'll create inventory movements after we have the sale ID
             }
 
-            // 8% tax rate for example
-            $taxRate = 0.08;
+            $taxRate = self::TAX_RATE;
             $taxAmount = $subtotal * $taxRate;
             $total = $subtotal + $taxAmount;
 

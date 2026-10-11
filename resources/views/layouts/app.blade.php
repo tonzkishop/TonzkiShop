@@ -13,6 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     @include('layouts.partials.theme-init')
+    @include('layouts.partials.splash-init')
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -22,6 +23,8 @@
       x-data="{ sidebarOpen: false }"
       @keydown.escape.window="sidebarOpen = false"
       :class="sidebarOpen ? 'overflow-hidden' : ''">
+
+    @include('layouts.partials.loader')
 
     <!-- Backdrop (mobile / tablet only) -->
     <div x-show="sidebarOpen"
@@ -62,5 +65,9 @@
             {{ $slot }}
         </main>
     </div>
+
+    {{-- Page scripts pushed with @push('scripts'). Inline, so they run before the
+         deferred app.js module starts Alpine and can register on alpine:init. --}}
+    @stack('scripts')
 </body>
 </html>

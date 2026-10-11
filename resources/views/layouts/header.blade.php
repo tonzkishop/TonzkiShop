@@ -1,7 +1,7 @@
 <header class="relative h-16 t-header border-b t-border flex items-center justify-between gap-2 px-4 sm:px-6 lg:px-8 shrink-0"
         x-data="{ mobileSearch: false }" @keydown.escape.window="mobileSearch = false">
     <!-- Open drawer (mobile / tablet) -->
-    <button type="button" @click="sidebarOpen = true" class="lg:hidden shrink-0 p-2 -ml-2 rounded-lg t-text-secondary hover:t-text-primary hover:bg-[var(--color-bg-hover)] transition-colors" aria-label="Open menu">
+    <button type="button" @click="sidebarOpen = true" class="lg:hidden shrink-0 p-2 -ml-2 rounded-lg t-text-secondary hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] transition-colors" aria-label="Open menu">
         <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
         </svg>
@@ -74,14 +74,14 @@
     <div class="flex items-center gap-2 sm:gap-4">
 
         <!-- Toggle search (mobile only) -->
-        <button type="button" @click="mobileSearch = !mobileSearch" class="sm:hidden p-2 rounded-lg t-text-muted hover:t-text-primary hover:bg-[var(--color-bg-hover)] transition-colors" aria-label="Search">
+        <button type="button" @click="mobileSearch = !mobileSearch" class="sm:hidden p-2 rounded-lg t-text-muted hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] transition-colors" aria-label="Search">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
         </button>
 
         <!-- Notification -->
-        <button class="t-text-muted hover:t-text-primary relative transition-colors">
+        <button class="t-text-muted hover:text-[var(--color-text-primary)] relative transition-colors">
             <span class="sr-only">View notifications</span>
             <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />

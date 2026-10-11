@@ -1,70 +1,134 @@
 <x-app-layout>
-    <x-page-header title="Product Details" subtitle="Inventory / Products / {{ $product->name }}">
-        <x-slot name="actions">
-            <a href="{{ route('inventory.edit', $product) }}" class="t-btn-accent px-4 py-2 rounded-lg font-medium text-sm transition-colors shadow-sm">
-                Edit Product
-            </a>
-        </x-slot>
+    @php
+        $margin = $product->price > 0 ? ($product->price - $product->cost) / $product->price * 100 : 0;
+        $images = $product->images;
+    @endphp
+
+    <x-page-header :title="$product->name" :subtitle="($product->category->name ?? 'Uncategorized').' · SKU '.$product->sku" :back="route('inventory.index')" back-label="Inventory">
+        <x-button variant="secondary" :href="route('inventory.edit', $product)">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+            Edit
+        </x-button>
+        @if ($product->quantity > 0)
+            <x-button :href="route('sales.create', ['product' => $product->sku])">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                Sell this item
+            </x-button>
+        @endif
     </x-page-header>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <!-- Left Side: Images -->
-        <x-card class="t-card">
-            <div class="aspect-[4/3] t-surface rounded-lg overflow-hidden flex items-center justify-center mb-4 border t-border">
-                @if($product->primary_image)
-                    <img src="{{ Storage::url($product->primary_image->storage_path) }}" alt="{{ $product->name }}" class="object-cover w-full h-full">
-                @else
-                    <div class="t-text-muted font-medium text-lg">No Image Available</div>
-                @endif
-            </div>
-            
-            <div class="grid grid-cols-4 gap-4">
-                <!-- Gallery placeholders -->
-                <div class="aspect-square t-surface border-2 border-[var(--color-accent)] rounded-lg"></div>
-                <div class="aspect-square t-surface border t-border rounded-lg"></div>
-                <div class="aspect-square t-surface border t-border rounded-lg"></div>
-            </div>
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6">
+        <!-- Images -->
+        <x-card class="lg:col-span-2" :flush="true">
+            @if ($images->isNotEmpty())
+                <div x-data="{ active: 0 }" class="p-4">
+                    <div class="aspect-[4/3] rounded-lg overflow-hidden t-surface border t-border">
+                        @foreach ($images as $image)
+                            <img x-show="active === {{ $loop->index }}" @if (! $loop->first) style="display: none;" @endif
+                                 src="{{ $image->public_url }}" alt="{{ $product->name }}, image {{ $loop->iteration }}" class="w-full h-full object-cover">
+                        @endforeach
+                    </div>
+
+                    @if ($images->count() > 1)
+                        <div class="grid grid-cols-5 gap-2 mt-3">
+                            @foreach ($images as $image)
+                                <button type="button" @click="active = {{ $loop->index }}"
+                                        class="aspect-square rounded-md overflow-hidden border-2 transition-colors"
+                                        :class="active === {{ $loop->index }} ? 'border-[var(--color-accent)]' : 'border-transparent opacity-70 hover:opacity-100'"
+                                        aria-label="Show image {{ $loop->iteration }}">
+                                    <img src="{{ $image->public_url }}" alt="" class="w-full h-full object-cover">
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @else
+                <div class="aspect-[4/3] m-4 rounded-lg t-surface border border-dashed t-border flex flex-col items-center justify-center text-center p-6">
+                    <svg class="w-10 h-10 t-text-muted mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    <p class="text-sm font-medium t-text-heading">No photos yet</p>
+                    <a href="{{ route('inventory.edit', $product) }}" class="mt-1 text-sm t-link">Add photos from Edit</a>
+                </div>
+            @endif
         </x-card>
 
-        <!-- Right Side: Details -->
-        <x-card>
-            <div class="mb-4">
-                <x-status-badge :status="$product->stock_status" class="mb-3" />
-                <h1 class="text-3xl font-bold t-text-heading">{{ $product->name }}</h1>
-                <div class="text-sm t-text-muted mt-1 flex gap-2 items-center">
-                    <span>SKU: {{ $product->sku }}</span>
-                    <span>&middot;</span>
-                    <span>{{ $product->category->name ?? 'Uncategorized' }}</span>
+        <!-- Details -->
+        <div class="lg:col-span-3 space-y-4 sm:space-y-6">
+            <x-card>
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <div class="text-sm t-text-muted">Selling price</div>
+                        <div class="text-3xl font-semibold tracking-tight t-text-heading tabular-nums">@money($product->price)</div>
+                    </div>
+                    <x-status-badge :status="$product->stock_status" class="mt-1" />
                 </div>
-            </div>
-            
-            <div class="text-4xl font-semibold t-accent my-6">
-                ${{ number_format($product->price, 2) }}
-            </div>
-            
-            <p class="t-text-secondary leading-relaxed mb-8">
-                {{ $product->description ?: 'High-performance radial mount brake caliper engineered for precise stopping power, exceptional heat dissipation, and consistent feel.' }}
-            </p>
-            
-            <div class="grid grid-cols-2 gap-4 mb-8">
-                <div class="border t-border rounded-lg p-4 relative">
-                    <div class="absolute top-4 right-4 w-2 h-2 rounded-full bg-blue-500"></div>
-                    <div class="text-xs font-semibold t-text-muted uppercase tracking-wider mb-2">In Stock</div>
-                    <div class="text-3xl font-semibold t-text-heading mb-1">{{ $product->quantity }}</div>
-                    <div class="text-xs t-success">Warehouse A</div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+                    <div class="rounded-lg border t-border p-3">
+                        <div class="text-xs t-text-muted">In stock</div>
+                        <div class="mt-1 text-xl font-semibold t-text-heading tabular-nums">{{ number_format($product->quantity) }}</div>
+                        <div class="text-xs t-text-muted">min {{ $product->minimum_stock }}</div>
+                    </div>
+                    <div class="rounded-lg border t-border p-3">
+                        <div class="text-xs t-text-muted">Sold</div>
+                        <div class="mt-1 text-xl font-semibold t-text-heading tabular-nums">{{ number_format($soldCount ?? 0) }}</div>
+                        <div class="text-xs t-text-muted">last 90 days</div>
+                    </div>
+                    <div class="rounded-lg border t-border p-3">
+                        <div class="text-xs t-text-muted">Unit cost</div>
+                        <div class="mt-1 text-xl font-semibold t-text-heading tabular-nums">@money($product->cost)</div>
+                        <div class="text-xs t-text-muted">per item</div>
+                    </div>
+                    <div class="rounded-lg border t-border p-3">
+                        <div class="text-xs t-text-muted">Margin</div>
+                        <div class="mt-1 text-xl font-semibold tabular-nums {{ $margin >= 0 ? 't-success' : 't-danger' }}">{{ number_format($margin, 1) }}%</div>
+                        <div class="text-xs t-text-muted">@money($product->price - $product->cost) each</div>
+                    </div>
                 </div>
-                
-                <div class="border t-border rounded-lg p-4 relative">
-                    <div class="absolute top-4 right-4 w-2 h-2 rounded-full bg-blue-500"></div>
-                    <div class="text-xs font-semibold t-text-muted uppercase tracking-wider mb-2">Sold</div>
-                    <div class="text-3xl font-semibold t-text-heading mb-1">{{ $soldCount ?? 0 }}</div>
-                    <div class="text-xs t-success">Last 90 days</div>
-                </div>
-            </div>
-            
-            <a href="{{ route('sales.create', ['product' => $product->sku]) }}" class="inline-block t-btn-accent px-6 py-2 rounded-lg font-medium text-sm transition-colors shadow-sm">
-                Add to Sale
-            </a>
-        </x-card>
+
+                @if ($product->quantity <= $product->minimum_stock)
+                    <div class="mt-5 flex items-start gap-3 rounded-lg border p-3 text-sm {{ $product->quantity <= 0 ? 't-danger-bg' : 't-warning-bg' }}" role="status">
+                        <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                        <span>
+                            @if ($product->quantity <= 0)
+                                Out of stock — this item can't be sold until it's restocked.
+                            @else
+                                Only {{ $product->quantity }} left, at or below the minimum of {{ $product->minimum_stock }}. Consider reordering.
+                            @endif
+                        </span>
+                    </div>
+                @endif
+            </x-card>
+
+            <x-card title="Details">
+                <dl>
+                    <div class="t-dl-row">
+                        <dt class="t-dl-term">Description</dt>
+                        <dd class="t-dl-value">
+                            @if ($product->description)
+                                <span class="whitespace-pre-line leading-relaxed">{{ $product->description }}</span>
+                            @else
+                                <span class="t-text-muted">No description yet.</span>
+                            @endif
+                        </dd>
+                    </div>
+                    <div class="t-dl-row">
+                        <dt class="t-dl-term">Category</dt>
+                        <dd class="t-dl-value">{{ $product->category->name ?? 'Uncategorized' }}</dd>
+                    </div>
+                    <div class="t-dl-row">
+                        <dt class="t-dl-term">SKU</dt>
+                        <dd class="t-dl-value font-mono text-sm">{{ $product->sku }}</dd>
+                    </div>
+                    <div class="t-dl-row">
+                        <dt class="t-dl-term">Listing status</dt>
+                        <dd class="t-dl-value"><x-status-badge :status="$product->status" /></dd>
+                    </div>
+                    <div class="t-dl-row">
+                        <dt class="t-dl-term">Last updated</dt>
+                        <dd class="t-dl-value" title="{{ $product->updated_at->format('M d, Y g:i A') }}">{{ $product->updated_at->diffForHumans() }}</dd>
+                    </div>
+                </dl>
+            </x-card>
+        </div>
     </div>
 </x-app-layout>

@@ -1,91 +1,89 @@
 <x-app-layout>
-    <x-page-header title="Suppliers" subtitle="Manage your suppliers and vendors">
-        <a href="{{ route('suppliers.create') }}" class="t-btn-accent px-4 py-2 rounded-lg font-medium text-sm transition-colors shadow-sm inline-flex items-center">
-            <svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
-            Add Supplier
-        </a>
+    <x-page-header title="Suppliers" subtitle="Who you buy parts from, and how to reach them.">
+        <x-button :href="route('suppliers.create')">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            Add supplier
+        </x-button>
     </x-page-header>
 
-    @if(session('success'))
-        <div class="mb-6 p-4 t-success-bg border t-success rounded-lg text-sm flex items-center gap-2">
-            <svg class="w-5 h-5 t-success shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-            {{ session('success') }}
-        </div>
-    @endif
-
-    <x-card>
-        <!-- Search -->
-        <div class="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <form action="{{ route('suppliers.index') }}" method="GET" class="w-full sm:w-1/2 md:w-1/3 relative">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <svg class="h-5 w-5 t-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                </div>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search suppliers..." class="pl-10 w-full rounded-md t-border shadow-sm t-input sm:text-sm">
+    <x-card :flush="true">
+        <!-- Toolbar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b t-border">
+            <form action="{{ route('suppliers.index') }}" method="GET" class="relative flex-1 max-w-md" role="search">
+                <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center t-text-muted">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                </span>
+                <label for="supplier_search" class="sr-only">Search suppliers</label>
+                <input id="supplier_search" type="search" name="search" value="{{ request('search') }}" placeholder="Name, email, or contact person…" class="t-input t-control t-control-icon">
             </form>
-            <div class="text-sm t-text-muted">
-                {{ $suppliers->total() }} {{ Str::plural('supplier', $suppliers->total()) }}
+            <div class="flex items-center gap-3 text-sm t-text-muted">
+                @if (request('search'))
+                    <a href="{{ route('suppliers.index') }}" class="font-medium t-link">Clear search</a>
+                @endif
+                <span>{{ number_format($suppliers->total()) }} {{ Str::plural('supplier', $suppliers->total()) }}</span>
             </div>
         </div>
 
-        <!-- Table -->
-        <div class="overflow-x-auto -mx-4 sm:-mx-6">
-            <table class="w-full text-sm text-left t-stack-table">
-                <thead class="text-xs uppercase t-table-head border-b">
-                    <tr>
-                        <th scope="col" class="px-6 py-3 font-semibold">Name</th>
-                        <th scope="col" class="px-6 py-3 font-semibold">Contact Person</th>
-                        <th scope="col" class="px-6 py-3 font-semibold">Email</th>
-                        <th scope="col" class="px-6 py-3 font-semibold">Phone</th>
-                        <th scope="col" class="px-6 py-3 font-semibold text-right">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($suppliers as $supplier)
-                        <tr class="t-table-row border-b">
-                            <td data-label="Name" class="px-6 py-4 font-semibold t-text-heading">
-                                <a href="{{ route('suppliers.show', $supplier) }}" class="hover:text-[var(--color-accent)] transition-colors">
-                                    {{ $supplier->name }}
-                                </a>
-                            </td>
-                            <td data-label="Contact" class="px-6 py-4 t-text-secondary">
-                                {{ $supplier->contact_person ?? '—' }}
-                            </td>
-                            <td data-label="Email" class="px-6 py-4 t-text-secondary">
-                                {{ $supplier->email ?? '—' }}
-                            </td>
-                            <td data-label="Phone" class="px-6 py-4 t-text-secondary">
-                                {{ $supplier->phone ?? '—' }}
-                            </td>
-                            <td data-label="Actions" class="px-6 py-4 text-right">
-                                <div class="flex items-center justify-end gap-3">
-                                    <a href="{{ route('suppliers.edit', $supplier) }}" class="font-medium t-link transition-colors">Edit</a>
-                                    <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" class="inline-block" onsubmit="return confirm('Are you sure you want to deactivate this supplier?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="font-medium t-danger hover:opacity-75 transition-colors">Deactivate</button>
-                                    </form>
-                                </div>
-                            </td>
+        @if ($suppliers->isEmpty())
+            @if (request('search'))
+                <x-empty-state title="No suppliers match" description="Try a different name, email, or contact person.">
+                    <x-button variant="secondary" size="sm" :href="route('suppliers.index')">Clear search</x-button>
+                </x-empty-state>
+            @else
+                <x-empty-state title="No suppliers yet" description="Keep supplier contacts handy for when stock runs low.">
+                    <x-button size="sm" :href="route('suppliers.create')">Add supplier</x-button>
+                </x-empty-state>
+            @endif
+        @else
+            <div class="overflow-x-auto">
+                <table class="t-table t-stack-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Supplier</th>
+                            <th scope="col">Contact person</th>
+                            <th scope="col">Phone</th>
+                            <th scope="col"><span class="sr-only">Actions</span></th>
                         </tr>
-                    @empty
-                        <tr class="t-table-row">
-                            <td colspan="5" class="px-6 py-12 text-center">
-                                <div class="flex flex-col items-center justify-center">
-                                    <svg class="w-12 h-12 opacity-50 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
-                                    <span class="t-text-muted font-medium">No suppliers found.</span>
-                                    @if(request('search'))
-                                        <a href="{{ route('suppliers.index') }}" class="mt-2 t-link text-sm">Clear search</a>
+                    </thead>
+                    <tbody>
+                        @foreach ($suppliers as $supplier)
+                            <tr>
+                                <td data-label="Supplier">
+                                    <a href="{{ route('suppliers.show', $supplier) }}" class="flex items-center gap-3 group">
+                                        <x-avatar :name="$supplier->name" />
+                                        <span class="min-w-0 text-left">
+                                            <span class="block font-medium t-text-heading group-hover:text-[var(--color-accent)] transition-colors">{{ $supplier->name }}</span>
+                                            <span class="block text-xs t-text-muted truncate">{{ $supplier->email ?? 'No email' }}</span>
+                                        </span>
+                                    </a>
+                                </td>
+                                <td data-label="Contact" class="t-text-heading">{{ $supplier->contact_person ?? '—' }}</td>
+                                <td data-label="Phone" class="whitespace-nowrap">
+                                    @if ($supplier->phone)
+                                        <a href="tel:{{ $supplier->phone }}" class="hover:text-[var(--color-accent)]">{{ $supplier->phone }}</a>
+                                    @else
+                                        —
                                     @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                                </td>
+                                <td data-label="Actions" class="text-right">
+                                    <div class="flex items-center justify-end gap-1">
+                                        <x-button variant="ghost" size="sm" :href="route('suppliers.edit', $supplier)">Edit<span class="sr-only"> {{ $supplier->name }}</span></x-button>
+                                        <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($supplier->name) }}? They will be hidden from the list.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <x-button type="submit" variant="ghost" size="sm" class="hover:text-[var(--color-danger)]!">Deactivate<span class="sr-only"> {{ $supplier->name }}</span></x-button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
 
-        @if($suppliers->hasPages())
-            <div class="mt-6">
+        @if ($suppliers->hasPages())
+            <div class="px-4 sm:px-6 py-4 border-t t-border">
                 {{ $suppliers->links() }}
             </div>
         @endif

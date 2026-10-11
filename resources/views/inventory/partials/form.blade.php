@@ -1,0 +1,132 @@
+{{--
+    Shared product form for create and edit. $product is null when creating.
+    Field names must stay in sync with ProductController's validation.
+--}}
+@php
+    $editing = isset($product);
+    $value = fn (string $field, $default = '') => old($field, $editing ? $product->{$field} : $default);
+@endphp
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6"
+     x-data="{
+        price: {{ (float) $value('price', 0) }},
+        cost: {{ (float) $value('cost', 0) }},
+        previews: [],
+        pick(event) {
+            this.previews.forEach(p => URL.revokeObjectURL(p.url));
+            this.previews = [...event.target.files].map(f => ({ name: f.name, url: URL.createObjectURL(f) }));
+        },
+        get margin() { return this.price > 0 ? (this.price - this.cost) / this.price * 100 : 0; },
+     }">
+
+    <div class="lg:col-span-2 space-y-4 sm:space-y-6">
+        <x-card title="Product information" description="What customers and staff see when looking up this part.">
+            <div class="space-y-5">
+                <x-field label="Product name" for="name" :required="true">
+                    <input type="text" name="name" id="name" value="{{ $value('name') }}" placeholder="e.g. Brake Pad Set – Front" class="t-input t-control" required>
+                </x-field>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <x-field label="SKU" for="sku" :required="true" hint="Unique code printed on the label.">
+                        <input type="text" name="sku" id="sku" value="{{ $value('sku') }}" placeholder="e.g. BR-4402" class="t-input t-control font-mono" required>
+                    </x-field>
+
+                    <x-field label="Category" for="category_id" :required="true">
+                        <select name="category_id" id="category_id" class="t-input t-control" required>
+                            <option value="" disabled @selected(! $value('category_id'))>Select a category</option>
+                            @foreach ($categories as $category)
+                                <option value="{{ $category->id }}" @selected((string) $value('category_id') === (string) $category->id)>{{ $category->name }}</option>
+                            @endforeach
+                        </select>
+                    </x-field>
+                </div>
+
+                <x-field label="Description" for="description">
+                    <textarea name="description" id="description" rows="4" placeholder="Fitment, material, brand, anything that helps identify the part…" class="t-input t-control">{{ $value('description') }}</textarea>
+                </x-field>
+            </div>
+        </x-card>
+
+        <x-card title="Pricing" description="Margin updates as you type.">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                <x-field label="Selling price" for="price" :required="true">
+                    <div class="relative">
+                        <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-sm t-text-muted">@currency</span>
+                        <input type="number" step="0.01" min="0" name="price" id="price" value="{{ $value('price', '0.00') }}" x-model.number="price" class="t-input t-control t-control-icon tabular-nums" required>
+                    </div>
+                </x-field>
+
+                <x-field label="Unit cost" for="cost" :required="true">
+                    <div class="relative">
+                        <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-sm t-text-muted">@currency</span>
+                        <input type="number" step="0.01" min="0" name="cost" id="cost" value="{{ $value('cost', '0.00') }}" x-model.number="cost" class="t-input t-control t-control-icon tabular-nums" required>
+                    </div>
+                </x-field>
+
+                <div>
+                    <span class="t-field-label">Margin</span>
+                    <div class="t-control rounded-lg border t-border t-surface tabular-nums font-semibold"
+                         :class="margin >= 0 ? 't-success' : 't-danger'"
+                         x-text="margin.toFixed(1) + '%'" aria-live="polite">0.0%</div>
+                    <p class="t-field-hint" x-text="'@currency' + (price - cost).toFixed(2) + ' profit per item'"></p>
+                </div>
+            </div>
+        </x-card>
+
+        <x-card title="Stock" description="You'll get a low-stock alert when quantity reaches the minimum.">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <x-field label="Quantity on hand" for="quantity" :required="true" :hint="$editing ? 'Changing this records a stock adjustment.' : null">
+                    <input type="number" min="0" name="quantity" id="quantity" value="{{ $value('quantity', 0) }}" class="t-input t-control tabular-nums" required>
+                </x-field>
+
+                <x-field label="Low-stock alert at" for="minimum_stock" :required="true" hint="Minimum quantity before it's flagged for reorder.">
+                    <input type="number" min="0" name="minimum_stock" id="minimum_stock" value="{{ $value('minimum_stock', 5) }}" class="t-input t-control tabular-nums" required>
+                </x-field>
+            </div>
+        </x-card>
+    </div>
+
+    <div class="space-y-4 sm:space-y-6">
+        <x-card title="Status">
+            <x-field label="Listing" for="status" hint="Inactive products are hidden from inventory and sales.">
+                <select name="status" id="status" class="t-input t-control">
+                    <option value="active" @selected($value('status', 'active') === 'active')>Active</option>
+                    <option value="inactive" @selected($value('status', 'active') === 'inactive')>Inactive</option>
+                </select>
+            </x-field>
+        </x-card>
+
+        <x-card title="Photos" description="Up to 6 images, 4 MB each.">
+            @if ($editing && $product->images->isNotEmpty())
+                <div class="grid grid-cols-3 gap-2 mb-4">
+                    @foreach ($product->images as $image)
+                        <div class="relative aspect-square rounded-md overflow-hidden border t-border">
+                            <img src="{{ $image->public_url }}" alt="" class="w-full h-full object-cover">
+                            @if ($image->is_primary)
+                                <span class="absolute bottom-1 left-1 text-[10px] font-semibold px-1.5 py-0.5 rounded t-tone-accent">Primary</span>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+
+            <label for="images" class="flex flex-col items-center justify-center gap-2 px-4 py-8 rounded-lg border-2 border-dashed t-dashed text-center cursor-pointer transition-colors hover:bg-[var(--color-bg-hover)] focus-within:border-[var(--color-accent)]">
+                <svg class="w-8 h-8 t-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                <span class="text-sm font-medium t-link">{{ $editing ? 'Add more photos' : 'Choose photos' }}</span>
+                <span class="text-xs t-text-muted">PNG, JPG or WebP</span>
+                <input id="images" name="images[]" type="file" class="sr-only" multiple accept="image/*" @change="pick($event)">
+            </label>
+
+            <template x-if="previews.length">
+                <div class="grid grid-cols-3 gap-2 mt-3">
+                    <template x-for="p in previews" :key="p.url">
+                        <img :src="p.url" :alt="p.name" class="aspect-square w-full rounded-md object-cover border t-border">
+                    </template>
+                </div>
+            </template>
+
+            @error('images') <p class="mt-2 text-sm t-danger">{{ $message }}</p> @enderror
+            @error('images.*') <p class="mt-2 text-sm t-danger">{{ $message }}</p> @enderror
+        </x-card>
+    </div>
+</div>

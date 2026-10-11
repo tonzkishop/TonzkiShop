@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class ProductController extends Controller
 {
@@ -96,11 +97,14 @@ class ProductController extends Controller
             'quantity' => 'required|integer|min:0',
             'minimum_stock' => 'required|integer|min:0',
             'status' => 'required|string',
+            'images' => 'nullable|array|max:6',
+            'images.*' => 'image|max:4096',
         ]);
 
         $validated['is_active'] = $validated['status'] === 'active';
 
-        $product = Product::create($validated);
+        $product = Product::create(Arr::except($validated, 'images'));
+        $this->storeImages($request, $product);
 
         return redirect()->route('inventory.show', $product)
             ->with('success', 'Product created successfully.');
@@ -147,6 +151,8 @@ class ProductController extends Controller
             'quantity' => 'required|integer|min:0',
             'minimum_stock' => 'required|integer|min:0',
             'status' => 'required|string',
+            'images' => 'nullable|array|max:6',
+            'images.*' => 'image|max:4096',
         ]);
 
         $validated['is_active'] = $validated['status'] === 'active';
@@ -162,7 +168,8 @@ class ProductController extends Controller
             ]);
         }
 
-        $product->update($validated);
+        $product->update(Arr::except($validated, 'images'));
+        $this->storeImages($request, $product);
 
         return redirect()->route('inventory.show', $product)
             ->with('success', 'Product updated successfully.');
@@ -212,5 +219,31 @@ class ProductController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Save uploaded photos to the public disk. The first photo becomes the
+     * primary image when the product doesn't have one yet.
+     */
+    private function storeImages(Request $request, Product $product): void
+    {
+        if (! $request->hasFile('images')) {
+            return;
+        }
+
+        $hasPrimary = $product->images()->where('is_primary', true)->exists();
+
+        foreach ($request->file('images') as $file) {
+            $path = $file->store('products', 'public');
+
+            $product->images()->create([
+                'storage_path' => $path,
+                'url' => 'storage/'.$path,
+                'alt_text' => $product->name,
+                'is_primary' => ! $hasPrimary,
+            ]);
+
+            $hasPrimary = true;
+        }
     }
 }

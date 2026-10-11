@@ -1,67 +1,14 @@
 <x-app-layout>
-    <x-page-header title="Add Supplier" subtitle="Create a new supplier record." />
+    <x-page-header title="Add supplier" subtitle="Save a supplier's contact details." :back="route('suppliers.index')" back-label="Suppliers" />
 
     <form action="{{ route('suppliers.store') }}" method="POST">
         @csrf
 
-        <div class="max-w-3xl space-y-6">
-            <!-- Supplier Information -->
-            <x-card>
-                <x-slot name="header">Supplier Information</x-slot>
+        @include('suppliers.partials.form')
 
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium t-text-secondary mb-1" for="name">Supplier Name <span class="t-danger">*</span></label>
-                        <input type="text" name="name" id="name" value="{{ old('name') }}" placeholder="Enter supplier name" class="w-full t-input rounded-md shadow-sm sm:text-sm p-2 border" required>
-                        @error('name') <p class="mt-1 text-sm t-danger">{{ $message }}</p> @enderror
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium t-text-secondary mb-1" for="contact_person">Contact Person</label>
-                            <input type="text" name="contact_person" id="contact_person" value="{{ old('contact_person') }}" placeholder="Primary contact name" class="w-full t-input rounded-md shadow-sm sm:text-sm p-2 border">
-                            @error('contact_person') <p class="mt-1 text-sm t-danger">{{ $message }}</p> @enderror
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium t-text-secondary mb-1" for="email">Email</label>
-                            <input type="email" name="email" id="email" value="{{ old('email') }}" placeholder="supplier@example.com" class="w-full t-input rounded-md shadow-sm sm:text-sm p-2 border">
-                            @error('email') <p class="mt-1 text-sm t-danger">{{ $message }}</p> @enderror
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium t-text-secondary mb-1" for="phone">Phone</label>
-                            <input type="text" name="phone" id="phone" value="{{ old('phone') }}" placeholder="+1 (555) 000-0000" class="w-full t-input rounded-md shadow-sm sm:text-sm p-2 border">
-                            @error('phone') <p class="mt-1 text-sm t-danger">{{ $message }}</p> @enderror
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium t-text-secondary mb-1" for="status">Status</label>
-                            <select name="status" id="status" class="w-full t-input rounded-md shadow-sm sm:text-sm p-2 border">
-                                <option value="active" {{ old('status', 'active') === 'active' ? 'selected' : '' }}>Active</option>
-                                <option value="inactive" {{ old('status') === 'inactive' ? 'selected' : '' }}>Inactive</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium t-text-secondary mb-1" for="address">Address</label>
-                        <textarea name="address" id="address" rows="2" placeholder="Full supplier address" class="w-full t-input rounded-md shadow-sm sm:text-sm p-2 border">{{ old('address') }}</textarea>
-                        @error('address') <p class="mt-1 text-sm t-danger">{{ $message }}</p> @enderror
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium t-text-secondary mb-1" for="notes">Notes</label>
-                        <textarea name="notes" id="notes" rows="3" placeholder="Additional notes about this supplier..." class="w-full t-input rounded-md shadow-sm sm:text-sm p-2 border">{{ old('notes') }}</textarea>
-                        @error('notes') <p class="mt-1 text-sm t-danger">{{ $message }}</p> @enderror
-                    </div>
-                </div>
-            </x-card>
-        </div>
-
-        <div class="mt-8 flex items-center gap-4">
-            <a href="{{ route('suppliers.index') }}" class="px-4 py-2 border t-btn-secondary rounded-lg text-sm font-medium shadow-sm hover:bg-[var(--color-bg-hover)] transition-colors">Cancel</a>
-            <button type="submit" class="t-btn-accent px-6 py-2 rounded-lg font-medium text-sm transition-colors shadow-sm">Save Supplier</button>
+        <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+            <x-button variant="secondary" :href="route('suppliers.index')">Cancel</x-button>
+            <x-button type="submit">Save supplier</x-button>
         </div>
     </form>
 </x-app-layout>

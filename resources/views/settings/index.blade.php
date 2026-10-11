@@ -1,106 +1,102 @@
 <x-app-layout>
-    <x-page-header title="Settings" subtitle="Configure system preferences" />
+    <x-page-header title="Settings" subtitle="Store details, regional preferences, and how the app looks." />
 
-    <x-card>
-        @if (session('success'))
-            <div class="mb-6 p-4 t-success-bg border t-success rounded-lg text-sm flex items-center gap-2">
-                <svg class="w-5 h-5 t-success shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                {{ session('success') }}
+    @php
+        $section = 'grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-8 py-6 sm:py-8 border-b t-border first:pt-0';
+        $toggles = [
+            'low_stock_alerts' => ['Low-stock alerts', 'Flag products that reach their low-stock level.'],
+            'weekly_sales_summary' => ['Weekly sales summary', 'A recap of the week\'s sales and best sellers.'],
+            'auto_archive_orders' => ['Auto-archive old orders', 'Tidy up completed orders after a while.'],
+        ];
+    @endphp
+
+    <form method="POST" action="{{ route('settings.update') }}" x-data="{ dirty: false }" @input="dirty = true" @change="dirty = true">
+        @csrf
+        @method('PUT')
+
+        <!-- Store profile -->
+        <section class="{{ $section }}" aria-labelledby="store-heading">
+            <div>
+                <h2 id="store-heading" class="font-semibold t-text-heading">Store profile</h2>
+                <p class="mt-1 text-sm t-text-muted">Shown on receipts and around the app.</p>
             </div>
-        @endif
-
-        <form method="POST" action="{{ route('settings.update') }}">
-            @csrf
-            @method('PUT')
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                <!-- Store Profile -->
-                <div class="space-y-4 border t-border p-4 rounded-md">
-                    <h3 class="text-lg font-medium t-text-heading">Store Profile</h3>
-                    
-                    <div>
-                        <label for="store_name" class="block font-medium text-sm t-text-secondary">Store Name</label>
-                        <input id="store_name" class="block mt-1 w-full t-input rounded-md shadow-sm" type="text" name="store_name" value="{{ old('store_name', $settings->store_name) }}" required autofocus />
-                        <x-input-error :messages="$errors->get('store_name')" class="mt-2" />
-                    </div>
-
-                    <div>
-                        <label for="business_email" class="block font-medium text-sm t-text-secondary">Business Email</label>
-                        <input id="business_email" class="block mt-1 w-full t-input rounded-md shadow-sm" type="email" name="business_email" value="{{ old('business_email', $settings->business_email) }}" />
-                        <x-input-error :messages="$errors->get('business_email')" class="mt-2" />
-                    </div>
-
-                    <div>
-                        <label for="address" class="block font-medium text-sm t-text-secondary">Address</label>
-                        <textarea id="address" name="address" rows="3" class="block mt-1 w-full t-input rounded-md shadow-sm">{{ old('address', $settings->address) }}</textarea>
-                        <x-input-error :messages="$errors->get('address')" class="mt-2" />
-                    </div>
+            <x-card class="lg:col-span-2">
+                <div class="space-y-5">
+                    <x-field label="Store name" for="store_name" :required="true">
+                        <input id="store_name" type="text" name="store_name" value="{{ old('store_name', $settings->store_name) }}" class="t-input t-control" required>
+                    </x-field>
+                    <x-field label="Business email" for="business_email">
+                        <input id="business_email" type="email" name="business_email" value="{{ old('business_email', $settings->business_email) }}" placeholder="hello@yourshop.com" class="t-input t-control">
+                    </x-field>
+                    <x-field label="Address" for="address">
+                        <textarea id="address" name="address" rows="3" placeholder="Street, city, province" class="t-input t-control">{{ old('address', $settings->address) }}</textarea>
+                    </x-field>
                 </div>
+            </x-card>
+        </section>
 
-                <!-- General Settings -->
-                <div class="space-y-4 border t-border p-4 rounded-md">
-                    <h3 class="text-lg font-medium t-text-heading">General Settings</h3>
-                    
-                    <div>
-                        <label for="currency" class="block font-medium text-sm t-text-secondary">Currency</label>
-                        <select id="currency" name="currency" class="block mt-1 w-full t-input rounded-md shadow-sm">
-                            <option value="USD" {{ old('currency', $settings->currency) == 'USD' ? 'selected' : '' }}>USD ($)</option>
-                            <option value="EUR" {{ old('currency', $settings->currency) == 'EUR' ? 'selected' : '' }}>EUR (€)</option>
-                            <option value="PHP" {{ old('currency', $settings->currency) == 'PHP' ? 'selected' : '' }}>PHP (₱)</option>
+        <!-- Regional -->
+        <section class="{{ $section }}" aria-labelledby="regional-heading">
+            <div>
+                <h2 id="regional-heading" class="font-semibold t-text-heading">Regional</h2>
+                <p class="mt-1 text-sm t-text-muted">Currency is used for every price and total in the app.</p>
+            </div>
+            <x-card class="lg:col-span-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <x-field label="Currency" for="currency">
+                        <select id="currency" name="currency" class="t-input t-control">
+                            @foreach (['PHP' => 'Philippine peso (₱)', 'USD' => 'US dollar ($)', 'EUR' => 'Euro (€)'] as $code => $label)
+                                <option value="{{ $code }}" @selected(old('currency', $settings->currency) === $code)>{{ $label }}</option>
+                            @endforeach
                         </select>
-                        <x-input-error :messages="$errors->get('currency')" class="mt-2" />
-                    </div>
-
-                    <div>
-                        <label for="timezone" class="block font-medium text-sm t-text-secondary">Timezone</label>
-                        <select id="timezone" name="timezone" class="block mt-1 w-full t-input rounded-md shadow-sm">
-                            <option value="UTC" {{ old('timezone', $settings->timezone) == 'UTC' ? 'selected' : '' }}>UTC</option>
-                            <option value="America/New_York" {{ old('timezone', $settings->timezone) == 'America/New_York' ? 'selected' : '' }}>America/New_York</option>
-                            <option value="Asia/Manila" {{ old('timezone', $settings->timezone) == 'Asia/Manila' ? 'selected' : '' }}>Asia/Manila</option>
+                    </x-field>
+                    <x-field label="Timezone" for="timezone">
+                        <select id="timezone" name="timezone" class="t-input t-control">
+                            @foreach (['Asia/Manila' => 'Asia/Manila (PHT)', 'UTC' => 'UTC', 'America/New_York' => 'America/New_York (ET)'] as $tz => $label)
+                                <option value="{{ $tz }}" @selected(old('timezone', $settings->timezone) === $tz)>{{ $label }}</option>
+                            @endforeach
                         </select>
-                        <x-input-error :messages="$errors->get('timezone')" class="mt-2" />
-                    </div>
+                    </x-field>
                 </div>
+            </x-card>
+        </section>
 
-                <!-- Preferences -->
-                <div class="space-y-4 border t-border p-4 rounded-md md:col-span-2">
-                    <h3 class="text-lg font-medium t-text-heading">Preferences & Notifications</h3>
-                    
-                    <div class="flex items-center">
-                        <input id="low_stock_alerts" type="checkbox" name="low_stock_alerts" value="1" {{ old('low_stock_alerts', $settings->low_stock_alerts) ? 'checked' : '' }} class="w-4 h-4 t-accent t-surface t-border rounded focus:ring-[var(--color-accent)]">
-                        <label for="low_stock_alerts" class="ml-2 text-sm font-medium t-text-primary">Enable Low Stock Alerts</label>
-                    </div>
-                    
-                    <div class="flex items-center">
-                        <input id="weekly_sales_summary" type="checkbox" name="weekly_sales_summary" value="1" {{ old('weekly_sales_summary', $settings->weekly_sales_summary) ? 'checked' : '' }} class="w-4 h-4 t-accent t-surface t-border rounded focus:ring-[var(--color-accent)]">
-                        <label for="weekly_sales_summary" class="ml-2 text-sm font-medium t-text-primary">Receive Weekly Sales Summary</label>
-                    </div>
-                    
-                    <div class="flex items-center">
-                        <input id="auto_archive_orders" type="checkbox" name="auto_archive_orders" value="1" {{ old('auto_archive_orders', $settings->auto_archive_orders) ? 'checked' : '' }} class="w-4 h-4 t-accent t-surface t-border rounded focus:ring-[var(--color-accent)]">
-                        <label for="auto_archive_orders" class="ml-2 text-sm font-medium t-text-primary">Auto Archive Old Orders</label>
-                    </div>
-                </div>
-
+        <!-- Notifications -->
+        <section class="{{ $section }}" aria-labelledby="prefs-heading">
+            <div>
+                <h2 id="prefs-heading" class="font-semibold t-text-heading">Preferences</h2>
+                <p class="mt-1 text-sm t-text-muted">Store-wide options for every staff account.</p>
             </div>
+            <x-card class="lg:col-span-2" :flush="true">
+                @foreach ($toggles as $field => [$label, $hint])
+                    <label for="{{ $field }}" class="flex items-center justify-between gap-4 px-4 sm:px-6 py-4 border-b t-border-light last:border-0 cursor-pointer">
+                        <span>
+                            <span class="block text-sm font-medium t-text-heading">{{ $label }}</span>
+                            <span class="block text-sm t-text-muted">{{ $hint }}</span>
+                        </span>
+                        <input id="{{ $field }}" type="checkbox" name="{{ $field }}" value="1" role="switch" class="t-switch" @checked(old($field, $settings->{$field}))>
+                    </label>
+                @endforeach
+            </x-card>
+        </section>
 
-            <div class="flex items-center justify-end mt-6">
-                <button type="submit" class="t-btn-accent px-4 py-2 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:ring-offset-2 transition ease-in-out duration-150">
-                    {{ __('Save Settings') }}
-                </button>
-            </div>
-        </form>
-    </x-card>
+        <!-- Save bar -->
+        <div class="sticky bottom-0 z-10 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-4 mt-2 border-t t-border flex items-center justify-end gap-3"
+             style="background-color: color-mix(in srgb, var(--color-bg-body) 88%, transparent); backdrop-filter: blur(6px);">
+            <span x-show="dirty" style="display: none;" class="mr-auto text-sm t-text-muted">You have unsaved changes</span>
+            <x-button variant="secondary" :href="route('settings.index')" x-show="dirty" style="display: none;">Discard</x-button>
+            <x-button type="submit">Save settings</x-button>
+        </div>
+    </form>
 
-    {{-- Appearance saves on click, so it lives outside the settings form. --}}
-    <x-card class="mt-6">
-        <x-slot name="header">Appearance</x-slot>
-
-        <p class="text-sm t-text-secondary mb-6">
-            Choose a display mode and accent color. Saved to your account automatically and applied across your devices.
-        </p>
-
-        <x-appearance-picker />
-    </x-card>
+    <!-- Appearance (saves instantly, so it lives outside the form) -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-8 py-6 sm:py-8" aria-labelledby="appearance-heading">
+        <div>
+            <h2 id="appearance-heading" class="font-semibold t-text-heading">Appearance</h2>
+            <p class="mt-1 text-sm t-text-muted">Your own display mode and accent color. Saved to your account automatically.</p>
+        </div>
+        <x-card class="lg:col-span-2">
+            <x-appearance-picker />
+        </x-card>
+    </section>
 </x-app-layout>

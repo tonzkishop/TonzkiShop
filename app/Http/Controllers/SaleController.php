@@ -17,10 +17,13 @@ class SaleController extends Controller
         $query = Sale::with(['customer', 'creator']);
 
         if ($search = $request->query('search')) {
-            $query->where('order_number', 'like', "%{$search}%")
-                ->orWhereHas('customer', function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%");
-                });
+            // Grouped so the OR can't escape the status filter below
+            $query->where(function ($q) use ($search) {
+                $q->where('order_number', 'like', "%{$search}%")
+                    ->orWhereHas('customer', function ($c) use ($search) {
+                        $c->where('name', 'like', "%{$search}%");
+                    });
+            });
         }
 
         if ($status = $request->query('status')) {
