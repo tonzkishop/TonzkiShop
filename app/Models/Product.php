@@ -15,6 +15,7 @@ class Product extends Model
         'name',
         'sku',
         'category_id',
+        'supplier_id',
         'description',
         'price',
         'cost',
@@ -46,6 +47,11 @@ class Product extends Model
     /**
      * Get the images for the product.
      */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
     public function images(): HasMany
     {
         return $this->hasMany(ProductImage::class);

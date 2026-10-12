@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use Illuminate\Support\Carbon;
 
 class DashboardController extends Controller
@@ -30,8 +31,13 @@ class DashboardController extends Controller
             ->whereColumn('quantity', '<=', 'minimum_stock')->count();
         $outOfStockCount = (clone $activeProducts)->where('quantity', '<=', 0)->count();
 
-        $customersCount = Customer::count();
-        $newCustomers = Customer::where('created_at', '>=', $thisMonth)->count();
+        $activeEmployees = Employee::where('is_active', true)->count();
+        $commissionEmployees = Employee::where('is_active', true)->where('pay_type', 'commission')->count();
+
+        // Labor (services) billed on completed sales this month
+        $laborThisMonth = (float) SaleItem::whereNotNull('service_id')
+            ->whereHas('sale', fn ($q) => $q->where('status', 'completed')->whereBetween('created_at', [$thisMonth, now()]))
+            ->sum('subtotal');
 
         // Revenue for each of the last 12 months, oldest first
         $salesChart = collect(range(11, 0))->map(function (int $monthsAgo) use ($thisMonth) {
@@ -44,7 +50,7 @@ class DashboardController extends Controller
             ];
         });
 
-        $recentSales = Sale::with('customer')->latest()->take(6)->get();
+        $recentSales = Sale::latest()->take(6)->get();
 
         // Products that need restocking: out of stock first, then the lowest stock
         $lowStockProducts = (clone $activeProducts)
@@ -61,8 +67,9 @@ class DashboardController extends Controller
             'productsCount' => $productsCount,
             'lowStockCount' => $lowStockCount,
             'outOfStockCount' => $outOfStockCount,
-            'customersCount' => $customersCount,
-            'newCustomers' => $newCustomers,
+            'activeEmployees' => $activeEmployees,
+            'commissionEmployees' => $commissionEmployees,
+            'laborThisMonth' => $laborThisMonth,
             'salesChart' => $salesChart,
             'recentSales' => $recentSales,
             'lowStockProducts' => $lowStockProducts,

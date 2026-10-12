@@ -1,41 +1,68 @@
 <x-app-layout>
+    @php
+        $currentStatus = request('status', 'all');
+        // Everything the list is filtered by; the export downloads exactly this
+        $filters = array_filter(request()->only(['status', 'search', 'from', 'to']));
+        $hasFilters = ! empty(array_intersect_key($filters, array_flip(['search', 'from', 'to'])));
+    @endphp
+
     <x-page-header title="Sales" subtitle="Every order recorded at the counter.">
+        <x-button variant="secondary" :href="route('sales.export', $filters)" data-no-loader>
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            Export to Excel
+        </x-button>
         <x-button :href="route('sales.create')">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
             New sale
         </x-button>
     </x-page-header>
 
-    @php $currentStatus = request('status', 'all'); @endphp
-
-    <!-- Status tabs (keep the current search) -->
+    <!-- Status tabs (keep the other filters) -->
     <nav class="t-tabs mb-5" aria-label="Order status">
         @foreach (['all' => 'All orders', 'completed' => 'Completed', 'pending' => 'Pending', 'cancelled' => 'Cancelled'] as $key => $label)
-            <x-tab :href="route('sales.index', array_filter(['status' => $key === 'all' ? null : $key, 'search' => request('search')]))" :active="$currentStatus === $key" :count="$counts[$key]">{{ $label }}</x-tab>
+            <x-tab :href="route('sales.index', array_filter(array_merge($filters, ['status' => $key === 'all' ? null : $key])))" :active="$currentStatus === $key" :count="$counts[$key]">{{ $label }}</x-tab>
         @endforeach
     </nav>
 
     <x-card :flush="true">
-        <!-- Toolbar -->
-        <div class="flex flex-col sm:flex-row sm:items-center gap-3 px-4 sm:px-6 py-4 border-b t-border">
-            <form action="{{ route('sales.index') }}" method="GET" class="relative flex-1 max-w-md" role="search">
-                @if (request('status'))
-                    <input type="hidden" name="status" value="{{ request('status') }}">
-                @endif
-                <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center t-text-muted">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                </span>
-                <label for="sales_search" class="sr-only">Search sales</label>
-                <input id="sales_search" type="search" name="search" value="{{ request('search') }}" placeholder="Order number or customer…" class="t-input t-control t-control-icon">
-            </form>
-            @if (request('search'))
-                <a href="{{ route('sales.index', array_filter(['status' => request('status')])) }}" class="text-sm font-medium t-link">Clear search</a>
+        <!-- Toolbar: search + date range (one form, so both apply together) -->
+        <form action="{{ route('sales.index') }}" method="GET" class="flex flex-col lg:flex-row lg:items-end gap-3 px-4 sm:px-6 py-4 border-b t-border">
+            @if (request('status'))
+                <input type="hidden" name="status" value="{{ request('status') }}">
             @endif
-        </div>
+
+            <div class="relative flex-1 lg:max-w-sm" role="search">
+                <label for="sales_search" class="t-field-label">Search</label>
+                <div class="relative">
+                    <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center t-text-muted">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                    </span>
+                    <input id="sales_search" type="search" name="search" value="{{ request('search') }}" placeholder="Order number, customer, or phone…" class="t-input t-control t-control-icon">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 lg:w-80">
+                <div>
+                    <label for="sales_from" class="t-field-label">From</label>
+                    <input id="sales_from" type="date" name="from" value="{{ request('from') }}" class="t-input t-control">
+                </div>
+                <div>
+                    <label for="sales_to" class="t-field-label">To</label>
+                    <input id="sales_to" type="date" name="to" value="{{ request('to') }}" class="t-input t-control">
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <x-button type="submit" variant="secondary">Apply</x-button>
+                @if ($hasFilters)
+                    <a href="{{ route('sales.index', array_filter(['status' => request('status')])) }}" class="text-sm font-medium t-link px-2">Clear</a>
+                @endif
+            </div>
+        </form>
 
         @if ($sales->isEmpty())
-            @if (request('search') || request('status'))
-                <x-empty-state title="No sales match" description="Try another order number, customer name, or status.">
+            @if ($hasFilters || request('status'))
+                <x-empty-state title="No sales match" description="Try another search, date range, or status.">
                     <x-button variant="secondary" size="sm" :href="route('sales.index')">Clear filters</x-button>
                 </x-empty-state>
             @else
@@ -61,15 +88,19 @@
                             <tr>
                                 <td data-label="Order">
                                     <a href="{{ route('sales.show', $sale) }}" class="font-semibold t-text-heading hover:text-[var(--color-accent)] transition-colors">{{ $sale->order_number }}</a>
+                                    @if ($sale->service_count)
+                                        <div class="text-xs t-text-muted">incl. {{ $sale->service_count }} {{ Str::plural('service', $sale->service_count) }}</div>
+                                    @endif
                                 </td>
                                 <td data-label="Customer">
                                     <div class="flex items-center gap-2.5">
-                                        <x-avatar :name="$sale->customer->name ?? 'Walk-in'" size="sm" />
-                                        @if ($sale->customer)
-                                            <a href="{{ route('customers.show', $sale->customer) }}" class="t-text-heading hover:text-[var(--color-accent)]">{{ $sale->customer->name }}</a>
-                                        @else
-                                            <span class="t-text-muted">Walk-in customer</span>
-                                        @endif
+                                        <x-avatar :name="$sale->customer_name ?: 'Walk-in'" size="sm" />
+                                        <span class="min-w-0 text-left">
+                                            <span class="block {{ $sale->customer_name ? 't-text-heading' : 't-text-muted' }}">{{ $sale->customer_label }}</span>
+                                            @if ($sale->customer_phone)
+                                                <span class="block text-xs t-text-muted">{{ $sale->customer_phone }}</span>
+                                            @endif
+                                        </span>
                                     </div>
                                 </td>
                                 <td data-label="Date" class="whitespace-nowrap">

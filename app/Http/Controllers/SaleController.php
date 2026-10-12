@@ -3,34 +3,26 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreSaleRequest;
-use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\Service;
+use App\Models\StoreSetting;
 use App\Services\SaleService;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SaleController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Sale::with(['customer', 'creator']);
-
-        if ($search = $request->query('search')) {
-            // Grouped so the OR can't escape the status filter below
-            $query->where(function ($q) use ($search) {
-                $q->where('order_number', 'like', "%{$search}%")
-                    ->orWhereHas('customer', function ($c) use ($search) {
-                        $c->where('name', 'like', "%{$search}%");
-                    });
-            });
-        }
-
-        if ($status = $request->query('status')) {
-            $query->where('status', $status);
-        }
-
-        $sales = $query->orderBy('created_at', 'desc')
+        $sales = $this->filtered($request)
+            ->with('creator')
+            ->withCount(['items as service_count' => fn ($q) => $q->whereNotNull('service_id')])
+            ->orderBy('created_at', 'desc')
             ->paginate(10)
             ->withQueryString();
 
@@ -46,14 +38,16 @@ class SaleController extends Controller
 
     public function create(Request $request)
     {
-        $customers = Customer::where('is_active', true)->orderBy('name')->get();
-        // optionally load a pre-selected product
         $preselectedProduct = null;
+
         if ($sku = $request->query('product')) {
-            $preselectedProduct = Product::where('sku', $sku)->first();
+            $preselectedProduct = Product::where('sku', $sku)->where('is_active', true)->first();
         }
 
-        return view('sales.create', compact('customers', 'preselectedProduct'));
+        $services = Service::active()->orderBy('name')->get(['id', 'name', 'price', 'default_commission']);
+        $employees = Employee::active()->orderBy('name')->get(['id', 'name', 'position', 'pay_type']);
+
+        return view('sales.create', compact('preselectedProduct', 'services', 'employees'));
     }
 
     public function store(StoreSaleRequest $request, SaleService $saleService)
@@ -73,8 +67,102 @@ class SaleController extends Controller
 
     public function show(Sale $sale)
     {
-        $sale->load(['customer', 'creator', 'items.product']);
+        $sale->load(['creator', 'items.product', 'items.service', 'items.employee']);
 
         return view('sales.show', compact('sale'));
+    }
+
+    /**
+     * Download the filtered sales (same filters as the list) as a CSV that opens in Excel.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $sales = $this->filtered($request)
+            ->with(['creator', 'items'])
+            ->orderBy('created_at')
+            ->get();
+
+        $from = $request->query('from');
+        $to = $request->query('to');
+        $name = 'sales'.($from ? "_from_{$from}" : '').($to ? "_to_{$to}" : '').'.csv';
+        $currency = StoreSetting::getSettings()->currency;
+
+        return response()->streamDownload(function () use ($sales, $currency) {
+            $out = fopen('php://output', 'w');
+
+            // UTF-8 BOM so Excel shows names and symbols correctly
+            fwrite($out, "\xEF\xBB\xBF");
+
+            fputcsv($out, [
+                'Order number', 'Date', 'Time', 'Customer', 'Phone', 'Status',
+                'Parts', 'Services', "Subtotal ({$currency})", 'Tax rate', "Tax ({$currency})",
+                "Total ({$currency})", 'Commission paid', 'Recorded by',
+            ]);
+
+            foreach ($sales as $sale) {
+                fputcsv($out, [
+                    $sale->order_number,
+                    $sale->created_at->format('Y-m-d'),
+                    $sale->created_at->format('H:i'),
+                    $sale->customer_name ?? 'Walk-in',
+                    $sale->customer_phone,
+                    ucfirst($sale->status),
+                    $sale->items->whereNotNull('product_id')->sum('quantity'),
+                    $sale->items->whereNotNull('service_id')->sum('quantity'),
+                    number_format((float) $sale->subtotal, 2, '.', ''),
+                    rtrim(rtrim(number_format($sale->tax_rate * 100, 2, '.', ''), '0'), '.').'%',
+                    number_format((float) $sale->tax_amount, 2, '.', ''),
+                    number_format((float) $sale->total, 2, '.', ''),
+                    number_format((float) $sale->items->sum('commission'), 2, '.', ''),
+                    $sale->creator->name ?? '',
+                ]);
+            }
+
+            fclose($out);
+        }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Sales matching the list filters: search, status, and from/to dates.
+     */
+    private function filtered(Request $request): Builder
+    {
+        $query = Sale::query();
+
+        if ($search = $request->query('search')) {
+            // Grouped so the OR can't escape the status filter below
+            $query->where(function ($q) use ($search) {
+                $q->where('order_number', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('customer_phone', 'like', "%{$search}%");
+            });
+        }
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+
+        if ($from = $this->date($request->query('from'))) {
+            $query->where('created_at', '>=', $from->startOfDay());
+        }
+
+        if ($to = $this->date($request->query('to'))) {
+            $query->where('created_at', '<=', $to->endOfDay());
+        }
+
+        return $query;
+    }
+
+    private function date(?string $value): ?Carbon
+    {
+        if (! $value) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

@@ -1,13 +1,14 @@
-@props(['title' => null, 'description' => null, 'flush' => false])
+@props(['title' => null, 'description' => null, 'flush' => false, 'clip' => true])
 
 {{--
     Content card.
       title / description  → header text (or use <x-slot name="header"> for custom markup)
       <x-slot name="actions"> → right side of the header
       flush                → no body padding, for edge-to-edge tables and lists
+      :clip="false"        → let content overflow (search dropdowns); default clips to the rounded corners
       <x-slot name="footer"> → muted footer strip
 --}}
-<div {{ $attributes->merge(['class' => 't-card rounded-xl border overflow-hidden']) }}>
+<div {{ $attributes->merge(['class' => 't-card rounded-xl border'.($clip ? ' overflow-hidden' : '')]) }}>
     @if ($title || isset($header) || isset($actions))
         <div class="px-4 sm:px-6 py-4 border-b t-border flex items-center justify-between gap-4">
             <div class="min-w-0">

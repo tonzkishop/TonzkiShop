@@ -2,12 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\Service;
+use App\Models\StoreSetting;
 use App\Models\User;
-use App\Services\SaleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Js;
 use Tests\TestCase;
@@ -28,6 +29,20 @@ class SaleTest extends TestCase
             ->assertSee('x-data="saleCart()"', false);
     }
 
+    public function test_part_search_results_are_not_clipped_by_their_card(): void
+    {
+        $user = User::factory()->create();
+
+        $html = $this->actingAs($user)->get(route('sales.create'))->assertOk()->getContent();
+
+        // The results dropdown lives in the first card; an overflow-hidden card cut it off
+        // so no products were visible. That card must not clip.
+        // Card element → body wrapper → the search label
+        preg_match('/<div class="(t-card[^"]*)">\s*<div class="[^"]*">\s*<label for="product_search"/', $html, $card);
+        $this->assertNotEmpty($card, 'search card not found');
+        $this->assertStringNotContainsString('overflow-hidden', $card[1]);
+    }
+
     public function test_new_sale_page_preselects_a_product_from_the_query_string(): void
     {
         $user = User::factory()->create();
@@ -41,22 +56,72 @@ class SaleTest extends TestCase
             ->assertSee('this.addToCart('.$payload.')', false);
     }
 
-    public function test_a_sale_can_be_completed_with_the_cart_field_names(): void
+    public function test_a_parts_sale_records_the_typed_customer_and_settings_tax(): void
     {
         $user = User::factory()->create();
-        $customer = Customer::factory()->create();
+        StoreSetting::getSettings()->update(['tax_rate' => 0.12]);
         $product = Product::factory()->create(['price' => 100, 'quantity' => 5]);
 
         $this->actingAs($user)->post(route('sales.store'), [
-            'customer_id' => $customer->id,
+            'customer_name' => '  Juan Dela Cruz  ',
+            'customer_phone' => '0917 123 4567',
             'items' => [['product_id' => $product->id, 'quantity' => 2]],
         ])->assertRedirect();
 
         $sale = Sale::latest('id')->firstOrFail();
+        $this->assertSame('Juan Dela Cruz', $sale->customer_name, 'name is trimmed');
+        $this->assertSame('0917 123 4567', $sale->customer_phone);
         $this->assertEqualsWithDelta(200.0, (float) $sale->subtotal, 0.001);
-        $this->assertEqualsWithDelta(200 * (1 + SaleService::TAX_RATE), (float) $sale->total, 0.001);
-        $this->assertSame($customer->id, $sale->customer_id);
+        $this->assertEqualsWithDelta(0.12, (float) $sale->tax_rate, 0.00001, 'tax rate comes from Settings');
+        $this->assertEqualsWithDelta(224.0, (float) $sale->total, 0.001);
         $this->assertSame(3, $product->fresh()->quantity, 'stock is decremented');
+    }
+
+    public function test_a_sale_can_include_labor_with_employee_and_commission(): void
+    {
+        $user = User::factory()->create();
+        StoreSetting::getSettings()->update(['tax_rate' => 0]);
+        $mechanic = Employee::factory()->commission()->create();
+        $service = Service::factory()->create(['name' => 'Oil change', 'price' => 15, 'default_commission' => 5]);
+        $product = Product::factory()->create(['price' => 100, 'cost' => 60, 'quantity' => 5]);
+
+        $this->actingAs($user)->post(route('sales.store'), [
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+            // Price and commission as entered at the counter, overriding the defaults
+            'services' => [['service_id' => $service->id, 'employee_id' => $mechanic->id, 'price' => 20, 'commission' => 7]],
+        ])->assertRedirect();
+
+        $sale = Sale::latest('id')->firstOrFail();
+        $this->assertNull($sale->customer_name, 'blank name = walk-in');
+        $this->assertEqualsWithDelta(120.0, (float) $sale->total, 0.001);
+
+        $job = $sale->items()->whereNotNull('service_id')->firstOrFail();
+        $this->assertSame($mechanic->id, $job->employee_id);
+        $this->assertSame('Oil change', $job->description);
+        $this->assertEqualsWithDelta(20.0, (float) $job->subtotal, 0.001);
+        $this->assertEqualsWithDelta(7.0, (float) $job->commission, 0.001);
+        $this->assertEqualsWithDelta(7.0, (float) $job->unit_cost, 0.001, 'commission counts as the labor cost');
+
+        $this->actingAs($user)->get(route('sales.show', $sale))
+            ->assertOk()
+            ->assertSee('Oil change')
+            ->assertSee('by '.$mechanic->name)
+            ->assertSee('Walk-in customer');
+    }
+
+    public function test_a_labor_only_sale_is_allowed_but_an_empty_one_is_not(): void
+    {
+        $user = User::factory()->create();
+        $service = Service::factory()->create();
+
+        $this->actingAs($user)->post(route('sales.store'), [
+            'services' => [['service_id' => $service->id, 'price' => 50, 'commission' => 10]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(1, Sale::count());
+
+        $this->actingAs($user)->post(route('sales.store'), [])
+            ->assertSessionHasErrors(['items', 'services']);
+        $this->assertSame(1, Sale::count());
     }
 
     public function test_receipt_shows_real_order_details_only(): void
@@ -89,5 +154,36 @@ class SaleTest extends TestCase
         $this->actingAs($user)->get(route('sales.index', ['status' => 'cancelled', 'search' => 'ORD-777']))
             ->assertOk()
             ->assertSee($link, false);
+    }
+
+    public function test_sales_can_be_searched_by_customer_name_and_filtered_by_date(): void
+    {
+        $user = User::factory()->create();
+        $old = Sale::factory()->create(['customer_name' => 'Ana Reyes', 'created_by' => $user->id, 'created_at' => '2026-01-10 10:00:00']);
+        $new = Sale::factory()->create(['customer_name' => 'Ana Reyes', 'created_by' => $user->id, 'created_at' => '2026-03-10 10:00:00']);
+
+        $this->actingAs($user)->get(route('sales.index', ['search' => 'Reyes', 'from' => '2026-03-01', 'to' => '2026-03-31']))
+            ->assertOk()
+            ->assertSee(route('sales.show', $new), false)
+            ->assertDontSee(route('sales.show', $old), false);
+    }
+
+    public function test_sales_export_is_an_excel_ready_csv_limited_to_the_date_range(): void
+    {
+        $user = User::factory()->create();
+        Sale::factory()->create(['order_number' => 'ORD-JAN', 'customer_name' => 'Ana', 'total' => 108, 'created_by' => $user->id, 'created_at' => '2026-01-15 09:00:00']);
+        Sale::factory()->create(['order_number' => 'ORD-FEB', 'customer_name' => 'Ben', 'total' => 216, 'created_by' => $user->id, 'created_at' => '2026-02-15 09:00:00']);
+
+        $response = $this->actingAs($user)->get(route('sales.export', ['from' => '2026-02-01', 'to' => '2026-02-28']));
+
+        $response->assertOk();
+        $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('sales_from_2026-02-01_to_2026-02-28.csv', $response->headers->get('Content-Disposition'));
+
+        $csv = $response->streamedContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $csv, 'BOM so Excel reads UTF-8');
+        $this->assertStringContainsString('ORD-FEB', $csv);
+        $this->assertStringContainsString('216.00', $csv);
+        $this->assertStringNotContainsString('ORD-JAN', $csv);
     }
 }

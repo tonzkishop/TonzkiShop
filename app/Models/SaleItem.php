@@ -13,10 +13,14 @@ class SaleItem extends Model
     protected $fillable = [
         'sale_id',
         'product_id',
+        'service_id',
+        'employee_id',
+        'description',
         'quantity',
         'unit_price',
         'unit_cost',
         'subtotal',
+        'commission',
     ];
 
     protected function casts(): array
@@ -26,6 +30,7 @@ class SaleItem extends Model
             'unit_price' => 'decimal:2',
             'unit_cost' => 'decimal:2',
             'subtotal' => 'decimal:2',
+            'commission' => 'decimal:2',
         ];
     }
 
@@ -35,6 +40,32 @@ class SaleItem extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    public function service(): BelongsTo
+    {
+        return $this->belongsTo(Service::class);
+    }
+
+    /**
+     * The employee who performed this service.
+     */
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class);
+    }
+
+    public function isService(): bool
+    {
+        return $this->service_id !== null || ($this->product_id === null && $this->description !== null);
+    }
+
+    /**
+     * Line name: the product, or the service as it was named when sold.
+     */
+    public function getNameAttribute(): string
+    {
+        return $this->product->name ?? $this->description ?? $this->service->name ?? 'Item no longer available';
     }
 
     /**

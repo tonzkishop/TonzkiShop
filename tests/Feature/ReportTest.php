@@ -2,10 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -34,11 +35,11 @@ class ReportTest extends TestCase
         $response->assertViewHas(['tab', 'report']);
     }
 
-    public function test_authenticated_users_can_access_reports_customers_tab(): void
+    public function test_authenticated_users_can_access_reports_labor_tab(): void
     {
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->get(route('reports.index', ['tab' => 'customers']));
+        $response = $this->actingAs($user)->get(route('reports.index', ['tab' => 'labor']));
 
         $response->assertStatus(200);
         $response->assertViewHas(['tab', 'report']);
@@ -104,22 +105,33 @@ class ReportTest extends TestCase
         $this->assertCount(2, $report['reorder']);
     }
 
-    public function test_customer_report_ranks_by_completed_spend(): void
+    public function test_labor_report_totals_services_and_commission_per_employee(): void
     {
         $user = User::factory()->create();
-        $big = Customer::factory()->create(['name' => 'Big Spender']);
-        $small = Customer::factory()->create(['name' => 'Small Spender']);
+        $mark = Employee::factory()->commission()->create(['name' => 'Mark Reyes']);
+        $jun = Employee::factory()->commission()->create(['name' => 'Jun Cruz']);
+        $oil = Service::factory()->create(['name' => 'Oil change']);
+        $tune = Service::factory()->create(['name' => 'Tune-up']);
 
-        Sale::factory()->for($big)->create(['total' => 500, 'created_by' => $user->id]);
-        Sale::factory()->for($small)->create(['total' => 100, 'created_by' => $user->id]);
-        Sale::factory()->for($small)->cancelled()->create(['total' => 9000, 'created_by' => $user->id]);
+        $sale = Sale::factory()->create(['created_by' => $user->id]);
+        SaleItem::factory()->for($sale)->create(['product_id' => null, 'service_id' => $oil->id, 'employee_id' => $mark->id, 'description' => 'Oil change', 'unit_price' => 15, 'subtotal' => 15, 'commission' => 5]);
+        SaleItem::factory()->for($sale)->create(['product_id' => null, 'service_id' => $tune->id, 'employee_id' => $mark->id, 'description' => 'Tune-up', 'unit_price' => 45, 'subtotal' => 45, 'commission' => 15]);
+        SaleItem::factory()->for($sale)->create(['product_id' => null, 'service_id' => $oil->id, 'employee_id' => $jun->id, 'description' => 'Oil change', 'unit_price' => 15, 'subtotal' => 15, 'commission' => 5]);
 
-        $top = $this->actingAs($user)->get(route('reports.index', ['tab' => 'customers']))
+        // Labor on a cancelled sale doesn't count
+        $cancelled = Sale::factory()->cancelled()->create(['created_by' => $user->id]);
+        SaleItem::factory()->for($cancelled)->create(['product_id' => null, 'service_id' => $oil->id, 'employee_id' => $jun->id, 'description' => 'Oil change', 'unit_price' => 999, 'subtotal' => 999, 'commission' => 999]);
+
+        $report = $this->actingAs($user)->get(route('reports.index', ['tab' => 'labor']))
             ->assertOk()
-            ->assertSee('Big Spender')
-            ->viewData('report')['top_customers'];
+            ->assertSee('Mark Reyes')
+            ->viewData('report');
 
-        $this->assertSame('Big Spender', $top[0]['name']);
-        $this->assertEqualsWithDelta(100.0, $top[1]['total_spent'], 0.001);
+        $this->assertEqualsWithDelta(75.0, $report['labor_revenue'], 0.001);
+        $this->assertSame(3, $report['jobs']);
+        $this->assertEqualsWithDelta(25.0, $report['commission'], 0.001);
+        $this->assertSame('Tune-up', $report['top_services'][0]['name']);
+        $this->assertSame('Mark Reyes', $report['by_employee'][0]['name']);
+        $this->assertEqualsWithDelta(20.0, $report['by_employee'][0]['commission'], 0.001);
     }
 }

@@ -1,33 +1,38 @@
 <x-app-layout>
-    <x-page-header title="New sale" subtitle="Search for parts, build the order, and check out." :back="route('sales.index')" back-label="Sales" />
+    <x-page-header title="New sale" subtitle="Add parts and labor, then check out." :back="route('sales.index')" back-label="Sales" />
 
     <div x-data="saleCart()">
         <form action="{{ route('sales.store') }}" method="POST" id="saleForm" @submit="submitting = true">
             @csrf
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
-                <!-- Search + cart -->
+                <!-- Parts, labor -->
                 <div class="lg:col-span-2 space-y-4 sm:space-y-6">
-                    <x-card>
-                        <label for="product_search" class="t-field-label">Add products</label>
-                        <div class="relative" @click.away="searchResults = []">
-                            <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center t-text-muted">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                            </span>
-                            <input id="product_search" type="search" autocomplete="off"
-                                   x-model="searchQuery"
-                                   @input.debounce.300ms="searchProducts()"
-                                   @keydown.enter.prevent="addFirstResult()"
-                                   @keydown.escape="searchResults = []"
-                                   placeholder="Search by name or SKU, then press Enter…"
-                                   class="t-input t-control t-control-icon t-control-lg">
-                            <span x-show="isSearching" style="display: none;" class="absolute right-3 inset-y-0 flex items-center">
-                                <svg class="animate-spin h-5 w-5 t-accent" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                            </span>
 
-                            <!-- Results -->
+                    {{-- Not clipped: the results dropdown has to overflow the card --}}
+                    <x-card :clip="false" class="relative z-20">
+                        <label for="product_search" class="t-field-label">Add parts</label>
+                        <div class="relative" @click.away="searchResults = []">
+                            {{-- This wrapper holds only the input, so the icons stay centered on it --}}
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center t-text-muted">
+                                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                                </span>
+                                <input id="product_search" type="search" autocomplete="off"
+                                       x-model="searchQuery"
+                                       @input.debounce.300ms="searchProducts()"
+                                       @keydown.enter.prevent="addFirstResult()"
+                                       @keydown.escape="searchResults = []"
+                                       placeholder="Search parts by name or SKU, then press Enter…"
+                                       class="t-input t-control t-control-icon t-control-lg">
+                                <span x-show="isSearching" style="display: none;" class="pointer-events-none absolute right-3 inset-y-0 flex items-center">
+                                    <svg class="animate-spin h-5 w-5 t-accent" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                                </span>
+                            </div>
+
+                            <!-- Results float over the page instead of pushing it down -->
                             <div x-show="searchResults.length > 0" style="display: none;"
-                                 class="absolute z-20 mt-2 w-full t-dropdown border rounded-xl max-h-72 overflow-auto theme-panel-enter" role="listbox">
+                                 class="absolute left-0 right-0 top-full z-30 mt-2 t-dropdown border rounded-xl max-h-80 overflow-auto theme-panel-enter" role="listbox">
                                 <template x-for="product in searchResults" :key="product.id">
                                     <button type="button" @click="addToCart(product)" :disabled="product.quantity <= 0" role="option"
                                             class="w-full flex items-center justify-between gap-4 px-4 py-3 text-left border-b t-border-light last:border-0 transition-colors hover:bg-[var(--color-bg-hover)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent">
@@ -43,29 +48,27 @@
                                     </button>
                                 </template>
                             </div>
-                            <p x-show="noResults" style="display: none;" class="mt-2 text-sm t-text-muted">No products match "<span x-text="searchQuery"></span>".</p>
+
+                            <div x-show="noResults" style="display: none;"
+                                 class="absolute left-0 right-0 top-full z-30 mt-2 t-dropdown border rounded-xl px-4 py-3 text-sm t-text-muted" role="status">
+                                No parts match "<span x-text="searchQuery"></span>".
+                            </div>
                         </div>
                     </x-card>
 
+                    <!-- Parts in the order -->
                     <x-card :flush="true">
                         <x-slot name="header">
-                            Order items
-                            <span x-show="cart.length" style="display: none;" class="ml-2 t-tab-count" x-text="itemCount"></span>
+                            Parts
+                            <span x-show="cart.length" style="display: none;" class="ml-2 t-tab-count" x-text="partCount"></span>
                         </x-slot>
 
-                        <!-- Inline notice (stock limits etc.) -->
                         <div x-show="notice" x-transition style="display: none;" class="mx-4 sm:mx-6 mt-4 flex items-center gap-2 rounded-lg border px-3 py-2 text-sm t-warning-bg" role="status">
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                             <span x-text="notice"></span>
                         </div>
 
-                        <div x-show="cart.length === 0">
-                            <x-empty-state title="The cart is empty" description="Search above to add parts to this sale.">
-                                <x-slot name="icon">
-                                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
-                                </x-slot>
-                            </x-empty-state>
-                        </div>
+                        <p x-show="cart.length === 0" class="px-4 sm:px-6 py-6 text-sm t-text-muted">No parts yet — search above to add them.</p>
 
                         <ul x-show="cart.length > 0" style="display: none;" class="divide-y divide-[var(--color-border-light)]">
                             <template x-for="(item, index) in cart" :key="item.id">
@@ -103,29 +106,110 @@
                             </template>
                         </ul>
                     </x-card>
+
+                    <!-- Labor / services -->
+                    <x-card :flush="true">
+                        <x-slot name="header">
+                            Labor &amp; services
+                            <span x-show="labor.length" style="display: none;" class="ml-2 t-tab-count" x-text="labor.length"></span>
+                        </x-slot>
+                        <x-slot name="actions">
+                            <a href="{{ route('services.index') }}" class="text-sm font-medium t-link">Manage services</a>
+                        </x-slot>
+
+                        @if ($services->isEmpty())
+                            <p class="px-4 sm:px-6 py-6 text-sm t-text-muted">
+                                No services set up yet. <a href="{{ route('services.create') }}" class="t-link font-medium">Add your first service</a> to charge labor here.
+                            </p>
+                        @else
+                            <div class="flex flex-col sm:flex-row gap-2 px-4 sm:px-6 py-4 border-b t-border-light">
+                                <label for="service_picker" class="sr-only">Service to add</label>
+                                <select id="service_picker" x-model="servicePick" class="t-input t-control flex-1">
+                                    <option value="">Choose a service…</option>
+                                    @foreach ($services as $service)
+                                        <option value="{{ $service->id }}">{{ $service->name }} — @money($service->price)</option>
+                                    @endforeach
+                                </select>
+                                <x-button variant="secondary" x-on:click="addService()" x-bind:disabled="! servicePick">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+                                    Add service
+                                </x-button>
+                            </div>
+
+                            <p x-show="labor.length === 0" class="px-4 sm:px-6 py-6 text-sm t-text-muted">No labor on this sale.</p>
+
+                            <ul x-show="labor.length > 0" style="display: none;" class="divide-y divide-[var(--color-border-light)]">
+                                <template x-for="(job, index) in labor" :key="job.key">
+                                    <li class="px-4 sm:px-6 py-4">
+                                        <input type="hidden" :name="'services['+index+'][service_id]'" :value="job.service_id">
+                                        <input type="hidden" :name="'services['+index+'][quantity]'" value="1">
+
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="font-medium t-text-heading" x-text="job.name"></div>
+                                            <button type="button" @click="removeService(job.key)" class="p-1.5 -mt-1 rounded-lg t-text-muted hover:text-[var(--color-danger)] hover:bg-[var(--color-bg-hover)] transition-colors" :aria-label="'Remove ' + job.name">
+                                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                                            </button>
+                                        </div>
+
+                                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                            <div>
+                                                <label class="t-field-label" :for="'job_employee_' + job.key">Done by</label>
+                                                <select :id="'job_employee_' + job.key" :name="'services['+index+'][employee_id]'" x-model="job.employee_id" class="t-input t-control">
+                                                    <option value="">Not assigned</option>
+                                                    @foreach ($employees as $employee)
+                                                        <option value="{{ $employee->id }}">{{ $employee->name }}{{ $employee->position ? ' · '.$employee->position : '' }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="t-field-label" :for="'job_price_' + job.key">Labor charge</label>
+                                                <div class="relative">
+                                                    <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-sm t-text-muted">@currency</span>
+                                                    <input :id="'job_price_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][price]'" x-model.number="job.price" class="t-input t-control t-control-icon tabular-nums" required>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label class="t-field-label" :for="'job_commission_' + job.key">Commission</label>
+                                                <div class="relative">
+                                                    <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-sm t-text-muted">@currency</span>
+                                                    <input :id="'job_commission_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][commission]'" x-model.number="job.commission" class="t-input t-control t-control-icon tabular-nums" required>
+                                                </div>
+                                                <p class="t-field-hint">Paid to the employee for this job.</p>
+                                            </div>
+                                        </div>
+                                    </li>
+                                </template>
+                            </ul>
+                        @endif
+                    </x-card>
                 </div>
 
                 <!-- Checkout -->
                 <div class="space-y-4 sm:space-y-6 lg:sticky lg:top-0">
-                    <x-card title="Customer">
-                        <label for="customer_id" class="sr-only">Customer</label>
-                        <select id="customer_id" name="customer_id" class="t-input t-control">
-                            <option value="">Walk-in customer (no account)</option>
-                            @foreach ($customers as $customer)
-                                <option value="{{ $customer->id }}" @selected((string) old('customer_id') === (string) $customer->id)>{{ $customer->name }}{{ $customer->phone || $customer->email ? ' · '.($customer->phone ?? $customer->email) : '' }}</option>
-                            @endforeach
-                        </select>
-                        <a href="{{ route('customers.create') }}" class="mt-2 inline-block text-sm t-link">+ New customer</a>
+                    <x-card title="Customer" description="Optional — leave blank for a walk-in.">
+                        <div class="space-y-4">
+                            <x-field label="Name" for="customer_name">
+                                <input id="customer_name" type="text" name="customer_name" value="{{ old('customer_name') }}" maxlength="255" placeholder="e.g. Juan Dela Cruz" class="t-input t-control" autocomplete="off">
+                            </x-field>
+                            <x-field label="Phone" for="customer_phone">
+                                <input id="customer_phone" type="tel" name="customer_phone" value="{{ old('customer_phone') }}" maxlength="50" placeholder="e.g. 0917 123 4567" class="t-input t-control" autocomplete="off">
+                            </x-field>
+                        </div>
                     </x-card>
 
+                    @php $taxRate = \App\Services\SaleService::taxRate(); @endphp
                     <x-card title="Summary">
                         <dl class="space-y-2.5 text-sm">
                             <div class="flex justify-between">
-                                <dt class="t-text-muted">Subtotal <span x-show="itemCount" x-text="'(' + itemCount + ' items)'"></span></dt>
-                                <dd class="tabular-nums t-text-heading" x-text="money(subtotal)"></dd>
+                                <dt class="t-text-muted">Parts <span x-show="partCount" x-text="'(' + partCount + ')'"></span></dt>
+                                <dd class="tabular-nums t-text-heading" x-text="money(partsTotal)"></dd>
                             </div>
                             <div class="flex justify-between">
-                                <dt class="t-text-muted">Tax ({{ rtrim(rtrim(number_format(\App\Services\SaleService::TAX_RATE * 100, 2), '0'), '.') }}%)</dt>
+                                <dt class="t-text-muted">Labor <span x-show="labor.length" x-text="'(' + labor.length + ')'"></span></dt>
+                                <dd class="tabular-nums t-text-heading" x-text="money(laborTotal)"></dd>
+                            </div>
+                            <div class="flex justify-between">
+                                <dt class="t-text-muted">Tax ({{ rtrim(rtrim(number_format($taxRate * 100, 2), '0'), '.') }}%)</dt>
                                 <dd class="tabular-nums t-text-heading" x-text="money(tax)"></dd>
                             </div>
                             <div class="flex justify-between items-baseline pt-3 mt-1 border-t t-border">
@@ -144,10 +228,10 @@
                             </div>
                         @endif
 
-                        <x-button type="submit" size="lg" class="w-full mt-5" x-bind:disabled="cart.length === 0 || submitting">
+                        <x-button type="submit" size="lg" class="w-full mt-5" x-bind:disabled="isEmpty || submitting">
                             <svg x-show="!submitting" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
                             <svg x-show="submitting" style="display: none;" class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                            <span x-text="submitting ? 'Completing…' : (cart.length ? 'Complete sale · ' + money(total) : 'Add items to check out')">Complete sale</span>
+                            <span x-text="submitting ? 'Completing…' : (isEmpty ? 'Add parts or labor to check out' : 'Complete sale · ' + money(total))">Complete sale</span>
                         </x-button>
                     </x-card>
                 </div>
@@ -159,6 +243,7 @@
     <script>
         document.addEventListener('alpine:init', () => {
             const CURRENCY = @js(\App\Support\Money::symbol());
+            const SERVICES = @js($services->keyBy('id')->map(fn ($s) => ['name' => $s->name, 'price' => (float) $s->price, 'commission' => (float) $s->default_commission]));
 
             Alpine.data('saleCart', () => ({
                 searchQuery: '',
@@ -166,10 +251,13 @@
                 searchResults: [],
                 noResults: false,
                 cart: [],
+                labor: [],
+                servicePick: '',
+                nextKey: 1,
                 notice: '',
                 noticeTimer: null,
                 submitting: false,
-                taxRate: @js(\App\Services\SaleService::TAX_RATE),
+                taxRate: @js(\App\Services\SaleService::taxRate()),
 
                 init() {
                     // Back/forward cache restores the page mid-submit; let the user try again
@@ -184,20 +272,28 @@
                     return CURRENCY + Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 },
 
-                get itemCount() {
+                get partCount() {
                     return this.cart.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
                 },
 
-                get subtotal() {
+                get partsTotal() {
                     return this.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
                 },
 
+                get laborTotal() {
+                    return this.labor.reduce((sum, job) => sum + (Number(job.price) || 0), 0);
+                },
+
+                get isEmpty() {
+                    return this.cart.length === 0 && this.labor.length === 0;
+                },
+
                 get tax() {
-                    return this.subtotal * this.taxRate;
+                    return (this.partsTotal + this.laborTotal) * this.taxRate;
                 },
 
                 get total() {
-                    return this.subtotal + this.tax;
+                    return this.partsTotal + this.laborTotal + this.tax;
                 },
 
                 flash(message) {
@@ -208,7 +304,7 @@
 
                 async searchProducts() {
                     this.noResults = false;
-                    if (this.searchQuery.length < 2) {
+                    if (this.searchQuery.trim().length < 2) {
                         this.searchResults = [];
                         return;
                     }
@@ -216,7 +312,7 @@
                     this.isSearching = true;
 
                     try {
-                        const response = await fetch(`/api/products/search?q=${encodeURIComponent(this.searchQuery)}`);
+                        const response = await fetch(`/api/products/search?q=${encodeURIComponent(this.searchQuery.trim())}`, { headers: { Accept: 'application/json' } });
                         if (response.ok) {
                             this.searchResults = await response.json();
                             this.noResults = this.searchResults.length === 0;
@@ -287,6 +383,26 @@
                         item.quantity = item.max_quantity;
                         this.flash(`Only ${item.max_quantity} of ${item.name} in stock.`);
                     }
+                },
+
+                // A service can be added more than once (e.g. two tire installs), each with its own mechanic
+                addService() {
+                    const service = SERVICES[this.servicePick];
+                    if (! service) return;
+
+                    this.labor.push({
+                        key: this.nextKey++,
+                        service_id: Number(this.servicePick),
+                        name: service.name,
+                        price: service.price,
+                        commission: service.commission,
+                        employee_id: '',
+                    });
+                    this.servicePick = '';
+                },
+
+                removeService(key) {
+                    this.labor = this.labor.filter(job => job.key !== key);
                 },
             }));
         });

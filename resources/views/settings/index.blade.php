@@ -39,7 +39,7 @@
         <section class="{{ $section }}" aria-labelledby="regional-heading">
             <div>
                 <h2 id="regional-heading" class="font-semibold t-text-heading">Regional</h2>
-                <p class="mt-1 text-sm t-text-muted">Currency is used for every price and total in the app.</p>
+                <p class="mt-1 text-sm t-text-muted">Currency and sales tax apply to every price, sale, and receipt.</p>
             </div>
             <x-card class="lg:col-span-2">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -49,6 +49,14 @@
                                 <option value="{{ $code }}" @selected(old('currency', $settings->currency) === $code)>{{ $label }}</option>
                             @endforeach
                         </select>
+                    </x-field>
+                    <x-field label="Sales tax" for="tax_rate" hint="Added to every new sale. Past sales keep the rate they were charged.">
+                        <div class="relative">
+                            <input id="tax_rate" type="number" name="tax_rate" step="0.01" min="0" max="100"
+                                   value="{{ old('tax_rate', rtrim(rtrim(number_format($settings->tax_rate * 100, 2, '.', ''), '0'), '.')) }}"
+                                   class="t-input t-control tabular-nums pr-9" required>
+                            <span class="pointer-events-none absolute inset-y-0 right-0 pr-3 flex items-center text-sm t-text-muted">%</span>
+                        </div>
                     </x-field>
                     <x-field label="Timezone" for="timezone">
                         <select id="timezone" name="timezone" class="t-input t-control">

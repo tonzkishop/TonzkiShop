@@ -88,4 +88,48 @@
             </x-card>
         </div>
     </div>
+
+    <!-- What this supplier supplies -->
+    <x-card class="mt-4 sm:mt-6" title="Products supplied" :description="$products->isEmpty() ? null : $products->count().' '.Str::plural('part', $products->count()).' in inventory'" :flush="true">
+        @if ($products->isEmpty())
+            <x-empty-state title="No parts linked yet" description="Choose this supplier on a product's edit page to list it here.">
+                <x-button variant="secondary" size="sm" :href="route('inventory.index')">Go to inventory</x-button>
+            </x-empty-state>
+        @else
+            <div class="flex flex-wrap gap-2 px-4 sm:px-6 py-4 border-b t-border-light" aria-label="Categories supplied">
+                @foreach ($categories as $category => $count)
+                    <span class="t-tone-accent inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium">
+                        {{ $category }} <span class="opacity-70">{{ $count }}</span>
+                    </span>
+                @endforeach
+            </div>
+            <div class="overflow-x-auto">
+                <table class="t-table t-stack-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Product</th>
+                            <th scope="col">Category</th>
+                            <th scope="col" class="t-num">Cost</th>
+                            <th scope="col" class="t-num">In stock</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($products as $product)
+                            <tr>
+                                <td data-label="Product">
+                                    <a href="{{ route('inventory.show', $product) }}" class="font-medium t-text-heading hover:text-[var(--color-accent)]">{{ $product->name }}</a>
+                                    <div class="text-xs t-text-muted font-mono">{{ $product->sku }}</div>
+                                </td>
+                                <td data-label="Category">{{ $product->category->name ?? 'Uncategorized' }}</td>
+                                <td data-label="Cost" class="t-num whitespace-nowrap">@money($product->cost)</td>
+                                <td data-label="In stock" class="t-num t-text-heading">{{ $product->quantity }}</td>
+                                <td data-label="Status"><x-status-badge :status="$product->stock_status" /></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </x-card>
 </x-app-layout>

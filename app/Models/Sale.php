@@ -13,7 +13,8 @@ class Sale extends Model
 
     protected $fillable = [
         'order_number',
-        'customer_id',
+        'customer_name',
+        'customer_phone',
         'subtotal',
         'tax_rate',
         'tax_amount',
@@ -33,11 +34,11 @@ class Sale extends Model
     }
 
     /**
-     * Get the customer that placed the order.
+     * Customer name for display; sales without a name were walk-ins.
      */
-    public function customer(): BelongsTo
+    public function getCustomerLabelAttribute(): string
     {
-        return $this->belongsTo(Customer::class);
+        return $this->customer_name ?: 'Walk-in customer';
     }
 
     /**

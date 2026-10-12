@@ -16,17 +16,34 @@ class StoreSaleRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
+     * A sale needs at least one part (`items`) or service (`services`).
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'customer_id' => 'nullable|exists:customers,id',
-            'items' => 'required|array|min:1',
+            'customer_name' => 'nullable|string|max:255',
+            'customer_phone' => 'nullable|string|max:50',
+
+            'items' => 'required_without:services|array',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
+
+            'services' => 'required_without:items|array',
+            'services.*.service_id' => 'required|exists:services,id',
+            'services.*.employee_id' => 'nullable|exists:employees,id',
+            'services.*.quantity' => 'nullable|integer|min:1',
+            'services.*.price' => 'required|numeric|min:0',
+            'services.*.commission' => 'required|numeric|min:0',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'items.required_without' => 'Add at least one part or service to the sale.',
+            'services.required_without' => 'Add at least one part or service to the sale.',
         ];
     }
 }

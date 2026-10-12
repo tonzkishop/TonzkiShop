@@ -14,9 +14,10 @@ class DatabaseSeeder extends Seeder
         $this->call([
             UserSeeder::class,
             CategorySeeder::class,
+            SupplierSeeder::class, // before products, which reference their supplier
             ProductSeeder::class,
-            SupplierSeeder::class,
-            CustomerSeeder::class,
+            EmployeeSeeder::class,
+            ServiceSeeder::class,
             // SaleSeeder::class, // We'll add this later or create sales manually for charts
             StoreSettingSeeder::class,
         ]);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 
@@ -81,8 +82,9 @@ class ProductController extends Controller
     public function create()
     {
         $categories = Category::orderBy('name')->get();
+        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
 
-        return view('inventory.create', compact('categories'));
+        return view('inventory.create', compact('categories', 'suppliers'));
     }
 
     public function store(Request $request)
@@ -91,6 +93,7 @@ class ProductController extends Controller
             'name' => 'required|string|max:255',
             'sku' => 'required|string|max:255|unique:products',
             'category_id' => 'required|exists:categories,id',
+            'supplier_id' => 'nullable|exists:suppliers,id',
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'cost' => 'required|numeric|min:0',
@@ -115,7 +118,7 @@ class ProductController extends Controller
         if (! $product->is_active) {
             abort(404);
         }
-        $product->load(['category', 'images']);
+        $product->load(['category', 'images', 'supplier']);
 
         $soldCount = $product->saleItems()->join('sales', 'sale_items.sale_id', '=', 'sales.id')
             ->where('sales.status', 'completed')
@@ -131,8 +134,9 @@ class ProductController extends Controller
             abort(404);
         }
         $categories = Category::orderBy('name')->get();
+        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
 
-        return view('inventory.edit', compact('product', 'categories'));
+        return view('inventory.edit', compact('product', 'categories', 'suppliers'));
     }
 
     public function update(Request $request, Product $product)
@@ -145,6 +149,7 @@ class ProductController extends Controller
             'name' => 'required|string|max:255',
             'sku' => 'required|string|max:255|unique:products,sku,'.$product->id,
             'category_id' => 'required|exists:categories,id',
+            'supplier_id' => 'nullable|exists:suppliers,id',
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'cost' => 'required|numeric|min:0',
@@ -186,21 +191,22 @@ class ProductController extends Controller
     public function export(Request $request)
     {
         // Simple CSV export
-        $products = Product::with('category')->where('is_active', true)->get();
+        $products = Product::with(['category', 'supplier'])->where('is_active', true)->get();
 
         $filename = 'inventory-export-'.date('Y-m-d').'.csv';
         $headers = [
-            'Content-type' => 'text/csv',
+            'Content-type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => "attachment; filename=$filename",
             'Pragma' => 'no-cache',
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
             'Expires' => '0',
         ];
 
-        $columns = ['SKU', 'Name', 'Category', 'Price', 'Cost', 'Stock', 'Status'];
+        $columns = ['SKU', 'Name', 'Category', 'Supplier', 'Price', 'Cost', 'Stock', 'Status'];
 
         $callback = function () use ($products, $columns) {
             $file = fopen('php://output', 'w');
+            fwrite($file, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel reads accented names correctly
             fputcsv($file, $columns);
 
             foreach ($products as $product) {
@@ -208,6 +214,7 @@ class ProductController extends Controller
                     $product->sku,
                     $product->name,
                     $product->category->name ?? '',
+                    $product->supplier->name ?? '',
                     $product->price,
                     $product->cost,
                     $product->quantity,

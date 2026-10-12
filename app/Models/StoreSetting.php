@@ -11,6 +11,7 @@ class StoreSetting extends Model
         'business_email',
         'address',
         'currency',
+        'tax_rate',
         'timezone',
         'low_stock_alerts',
         'weekly_sales_summary',
@@ -23,6 +24,7 @@ class StoreSetting extends Model
             'low_stock_alerts' => 'boolean',
             'weekly_sales_summary' => 'boolean',
             'auto_archive_orders' => 'boolean',
+            'tax_rate' => 'decimal:4',
         ];
     }
 

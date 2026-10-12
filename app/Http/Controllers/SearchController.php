@@ -2,87 +2,88 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\Service;
 use App\Models\Supplier;
+use App\Support\Money;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
 {
     public function search(Request $request)
     {
-        $query = $request->query('query');
+        $query = (string) $request->query('query');
 
         if (strlen($query) < 2) {
             return response()->json([]);
         }
 
+        $like = "%{$query}%";
         $results = collect();
 
-        // Search Products
-        $products = Product::where('name', 'like', "%{$query}%")
-            ->orWhere('sku', 'like', "%{$query}%")
+        // Active products only (the OR is grouped so it can't bypass is_active)
+        $results = $results->merge(Product::where('is_active', true)
+            ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('sku', 'like', $like))
             ->take(5)
             ->get()
-            ->map(function ($product) {
-                return [
-                    'id' => $product->id,
-                    'type' => 'Product',
-                    'title' => $product->name,
-                    'subtitle' => 'SKU: '.$product->sku.' - '.$product->stock_status,
-                    'url' => route('inventory.show', $product),
-                ];
-            });
-        $results = $results->merge($products);
+            ->map(fn ($product) => [
+                'id' => $product->id,
+                'type' => 'Product',
+                'title' => $product->name,
+                'subtitle' => 'SKU: '.$product->sku.' - '.$product->stock_status,
+                'url' => route('inventory.show', $product),
+            ]));
 
-        // Search Customers
-        $customers = Customer::where('name', 'like', "%{$query}%")
-            ->orWhere('email', 'like', "%{$query}%")
-            ->take(5)
-            ->get()
-            ->map(function ($customer) {
-                return [
-                    'id' => $customer->id,
-                    'type' => 'Customer',
-                    'title' => $customer->name,
-                    'subtitle' => $customer->email,
-                    'url' => route('customers.show', $customer),
-                ];
-            });
-        $results = $results->merge($customers);
-
-        // Search Suppliers
-        $suppliers = Supplier::where('name', 'like', "%{$query}%")
-            ->orWhere('email', 'like', "%{$query}%")
+        $results = $results->merge(Service::where('is_active', true)
+            ->where('name', 'like', $like)
             ->take(3)
             ->get()
-            ->map(function ($supplier) {
-                return [
-                    'id' => $supplier->id,
-                    'type' => 'Supplier',
-                    'title' => $supplier->name,
-                    'subtitle' => $supplier->email,
-                    'url' => route('suppliers.show', $supplier),
-                ];
-            });
-        $results = $results->merge($suppliers);
+            ->map(fn ($service) => [
+                'id' => $service->id,
+                'type' => 'Service',
+                'title' => $service->name,
+                'subtitle' => Money::format($service->price),
+                'url' => route('services.edit', $service),
+            ]));
 
-        // Search Sales (Orders)
-        $sales = Sale::where('order_number', 'like', "%{$query}%")
+        $results = $results->merge(Employee::where('is_active', true)
+            ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('position', 'like', $like))
             ->take(3)
             ->get()
-            ->map(function ($sale) {
-                return [
-                    'id' => $sale->id,
-                    'type' => 'Order',
-                    'title' => 'Order #'.$sale->order_number,
-                    'subtitle' => 'Total: $'.number_format($sale->total, 2),
-                    'url' => route('sales.show', $sale),
-                ];
-            });
-        $results = $results->merge($sales);
+            ->map(fn ($employee) => [
+                'id' => $employee->id,
+                'type' => 'Employee',
+                'title' => $employee->name,
+                'subtitle' => $employee->position ?? 'Employee',
+                'url' => route('employees.show', $employee),
+            ]));
 
-        return response()->json($results);
+        $results = $results->merge(Supplier::where('is_active', true)
+            ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('email', 'like', $like))
+            ->take(3)
+            ->get()
+            ->map(fn ($supplier) => [
+                'id' => $supplier->id,
+                'type' => 'Supplier',
+                'title' => $supplier->name,
+                'subtitle' => $supplier->email,
+                'url' => route('suppliers.show', $supplier),
+            ]));
+
+        $results = $results->merge(Sale::where(fn ($q) => $q->where('order_number', 'like', $like)->orWhere('customer_name', 'like', $like))
+            ->latest()
+            ->take(3)
+            ->get()
+            ->map(fn ($sale) => [
+                'id' => $sale->id,
+                'type' => 'Order',
+                'title' => 'Order #'.$sale->order_number,
+                'subtitle' => $sale->customer_label.' · '.Money::format($sale->total),
+                'url' => route('sales.show', $sale),
+            ]));
+
+        return response()->json($results->values());
     }
 }

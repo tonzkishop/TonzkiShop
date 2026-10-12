@@ -2,13 +2,13 @@
 
 namespace Database\Factories;
 
-use App\Models\Customer;
+use App\Models\Service;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<Customer>
+ * @extends Factory<Service>
  */
-class CustomerFactory extends Factory
+class ServiceFactory extends Factory
 {
     /**
      * Define the model's default state.
@@ -18,10 +18,10 @@ class CustomerFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'phone' => fake()->phoneNumber(),
-            'address' => fake()->address(),
+            'name' => ucfirst(fake()->unique()->words(2, true)),
+            'description' => fake()->optional()->sentence(),
+            'price' => 50,
+            'default_commission' => 15,
             'is_active' => true,
         ];
     }

@@ -19,7 +19,8 @@ class SupplierController extends Controller
             });
         }
 
-        $suppliers = $query->orderBy('name')->paginate(10)->withQueryString();
+        $suppliers = $query->withCount(['products' => fn ($q) => $q->where('is_active', true)])
+            ->orderBy('name')->paginate(10)->withQueryString();
 
         return view('suppliers.index', compact('suppliers'));
     }
@@ -55,7 +56,18 @@ class SupplierController extends Controller
             abort(404);
         }
 
-        return view('suppliers.show', compact('supplier'));
+        $products = $supplier->products()
+            ->with('category')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        // What they supply at a glance, e.g. Brakes (3), Tires (2)
+        $categories = $products->groupBy(fn ($p) => $p->category->name ?? 'Uncategorized')
+            ->map->count()
+            ->sortDesc();
+
+        return view('suppliers.show', compact('supplier', 'products', 'categories'));
     }
 
     public function edit(Supplier $supplier)

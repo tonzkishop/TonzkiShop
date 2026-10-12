@@ -5,30 +5,37 @@ namespace App\Services;
 use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\Service;
+use App\Models\StoreSetting;
 use Exception;
 use Illuminate\Support\Facades\DB;
 
 class SaleService
 {
     /**
-     * Sales tax applied to every order. The New Sale screen reads this too,
-     * so the total shown at the counter always matches what's charged.
+     * Sales tax as a fraction (0.08 = 8%), set in Settings. The New Sale screen
+     * reads this too, so the total shown at the counter matches what's charged.
      */
-    public const TAX_RATE = 0.08;
+    public static function taxRate(): float
+    {
+        return (float) StoreSetting::getSettings()->tax_rate;
+    }
 
+    /**
+     * Record a sale of parts (`items`) and/or services (`services`).
+     */
     public function createSale(array $data, int $userId): Sale
     {
         return DB::transaction(function () use ($data, $userId) {
             $subtotal = 0;
+            $lines = [];
 
-            // Extract items and sort out totals
-            $items = [];
+            // ---- Parts: lock rows, check stock, decrement ----
+            $partItems = $data['items'] ?? [];
+            $products = Product::whereIn('id', collect($partItems)->pluck('product_id'))
+                ->lockForUpdate()->get()->keyBy('id');
 
-            // Lock the products
-            $productIds = collect($data['items'])->pluck('product_id')->toArray();
-            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
-
-            foreach ($data['items'] as $itemData) {
+            foreach ($partItems as $itemData) {
                 $product = $products->get($itemData['product_id']);
 
                 if (! $product) {
@@ -39,69 +46,103 @@ class SaleService
                     throw new Exception("Insufficient stock for {$product->name}. Available: {$product->quantity}");
                 }
 
-                $itemSubtotal = $product->price * $itemData['quantity'];
-                $subtotal += $itemSubtotal;
+                $lineTotal = $product->price * $itemData['quantity'];
+                $subtotal += $lineTotal;
 
-                $items[] = [
+                $lines[] = [
                     'product_id' => $product->id,
                     'quantity' => $itemData['quantity'],
                     'unit_price' => $product->price,
                     'unit_cost' => $product->cost,
-                    'subtotal' => $itemSubtotal,
+                    'subtotal' => $lineTotal,
+                    'commission' => 0,
                 ];
 
-                // Decrement inventory
-                $previousQuantity = $product->quantity;
                 $product->quantity -= $itemData['quantity'];
                 $product->save();
-
-                // We'll create inventory movements after we have the sale ID
             }
 
-            $taxRate = self::TAX_RATE;
-            $taxAmount = $subtotal * $taxRate;
-            $total = $subtotal + $taxAmount;
+            // ---- Services: price and commission as entered at the counter ----
+            $serviceItems = $data['services'] ?? [];
+            $services = Service::whereIn('id', collect($serviceItems)->pluck('service_id'))->get()->keyBy('id');
 
-            // Create Sale
+            foreach ($serviceItems as $serviceData) {
+                $service = $services->get($serviceData['service_id']);
+
+                if (! $service) {
+                    throw new Exception("Service ID {$serviceData['service_id']} not found.");
+                }
+
+                $quantity = (int) ($serviceData['quantity'] ?? 1);
+                $price = (float) ($serviceData['price'] ?? $service->price);
+                $commission = (float) ($serviceData['commission'] ?? $service->default_commission);
+                $lineTotal = $price * $quantity;
+                $subtotal += $lineTotal;
+
+                $lines[] = [
+                    'service_id' => $service->id,
+                    'employee_id' => $serviceData['employee_id'] ?? null,
+                    'description' => $service->name,
+                    'quantity' => $quantity,
+                    'unit_price' => $price,
+                    // The commission paid out is this job's labor cost, so profit reflects it
+                    'unit_cost' => $quantity > 0 ? round($commission / $quantity, 2) : 0,
+                    'subtotal' => $lineTotal,
+                    'commission' => $commission,
+                ];
+            }
+
+            if (empty($lines)) {
+                throw new Exception('Add at least one part or service to the sale.');
+            }
+
+            $taxRate = self::taxRate();
+            $taxAmount = round($subtotal * $taxRate, 2);
+
             $sale = Sale::create([
                 'order_number' => $this->generateOrderNumber(),
-                'customer_id' => $data['customer_id'] ?? null,
+                'customer_name' => $this->clean($data['customer_name'] ?? null),
+                'customer_phone' => $this->clean($data['customer_phone'] ?? null),
                 'subtotal' => $subtotal,
                 'tax_rate' => $taxRate,
                 'tax_amount' => $taxAmount,
-                'total' => $total,
+                'total' => $subtotal + $taxAmount,
                 'status' => 'completed',
                 'created_by' => $userId,
             ]);
 
-            // Create Sale Items and Inventory Movements
-            foreach ($items as $item) {
-                $sale->items()->create($item);
+            foreach ($lines as $line) {
+                $sale->items()->create($line);
 
-                $product = $products->get($item['product_id']);
+                if (isset($line['product_id'])) {
+                    $product = $products->get($line['product_id']);
 
-                InventoryMovement::create([
-                    'product_id' => $product->id,
-                    'type' => 'SALE',
-                    'quantity' => -$item['quantity'],
-                    'previous_quantity' => $product->quantity + $item['quantity'], // reconstructed
-                    'new_quantity' => $product->quantity,
-                    'reference_type' => Sale::class,
-                    'reference_id' => $sale->id,
-                    'created_by' => $userId,
-                ]);
+                    InventoryMovement::create([
+                        'product_id' => $product->id,
+                        'type' => 'SALE',
+                        'quantity' => -$line['quantity'],
+                        'previous_quantity' => $product->quantity + $line['quantity'],
+                        'new_quantity' => $product->quantity,
+                        'reference_type' => Sale::class,
+                        'reference_id' => $sale->id,
+                        'created_by' => $userId,
+                    ]);
+                }
             }
 
             return $sale;
         });
     }
 
+    private function clean(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+
     private function generateOrderNumber(): string
     {
-        $prefix = 'ORD-';
-        $date = date('Ymd');
-        $random = strtoupper(substr(uniqid(), -5));
-
-        return $prefix.$date.'-'.$random;
+        return 'ORD-'.date('Ymd').'-'.strtoupper(substr(uniqid(), -5));
     }
 }

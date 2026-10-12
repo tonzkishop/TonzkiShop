@@ -45,7 +45,7 @@
             @input.debounce.300ms="performSearch"
             @focus="if(searchQuery.length >= 2) showResults = true"
             type="text" 
-            placeholder="Search products, orders, customers..." 
+            placeholder="Search parts, services, employees, orders..." 
             class="w-full pl-10 pr-4 py-2 t-input rounded-lg focus:outline-none text-sm">
         
         <!-- Search Results Dropdown -->

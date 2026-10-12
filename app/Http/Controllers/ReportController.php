@@ -23,8 +23,8 @@ class ReportController extends Controller
             case 'inventory':
                 $data['report'] = $reportService->inventoryReport();
                 break;
-            case 'customers':
-                $data['report'] = $reportService->customerReport();
+            case 'labor':
+                $data['report'] = $reportService->laborReport($startDate, $endDate);
                 break;
             case 'sales':
             default:

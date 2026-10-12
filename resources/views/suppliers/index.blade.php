@@ -42,6 +42,7 @@
                             <th scope="col">Supplier</th>
                             <th scope="col">Contact person</th>
                             <th scope="col">Phone</th>
+                            <th scope="col" class="t-num">Products</th>
                             <th scope="col"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -65,6 +66,7 @@
                                         —
                                     @endif
                                 </td>
+                                <td data-label="Products" class="t-num t-text-heading">{{ $supplier->products_count }}</td>
                                 <td data-label="Actions" class="text-right">
                                     <div class="flex items-center justify-end gap-1">
                                         <x-button variant="ghost" size="sm" :href="route('suppliers.edit', $supplier)">Edit<span class="sr-only"> {{ $supplier->name }}</span></x-button>

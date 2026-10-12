@@ -1,8 +1,8 @@
 <x-app-layout>
-    <x-page-header title="Reports" subtitle="How sales, stock, and customers are trending." />
+    <x-page-header title="Reports" subtitle="How sales, stock, and labor are trending." />
 
     <nav class="t-segmented mb-6" aria-label="Report type">
-        @foreach (['sales' => 'Sales', 'inventory' => 'Inventory', 'customers' => 'Customers'] as $key => $label)
+        @foreach (['sales' => 'Sales', 'inventory' => 'Inventory', 'labor' => 'Labor'] as $key => $label)
             <a href="{{ route('reports.index', ['tab' => $key]) }}" class="t-segment" @if ($tab === $key) aria-current="page" @endif>{{ $label }}</a>
         @endforeach
     </nav>
@@ -82,91 +82,107 @@
             </x-card>
         </div>
 
-    @elseif ($tab === 'customers')
-        {{-- ===================== Customers ===================== --}}
+    @elseif ($tab === 'labor')
+        {{-- ===================== Labor ===================== --}}
+        @include('reports.partials.range')
+
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-4 sm:mb-6">
-            <x-stat-card label="Total customers" :value="number_format($report['total_customers'])" tone="accent">
-                <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg></x-slot>
+            <x-stat-card label="Labor revenue" :value="\App\Support\Money::format($report['labor_revenue'], 0)" tone="accent">
+                <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></x-slot>
+                before tax
             </x-stat-card>
-            <x-stat-card label="New in the last 30 days" :value="number_format($report['new_customers'])" tone="success">
-                <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg></x-slot>
+            <x-stat-card label="Jobs done" :value="number_format($report['jobs'])" tone="success">
+                <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg></x-slot>
+                @if ($report['unassigned'])
+                    {{ $report['unassigned'] }} not assigned to anyone
+                @endif
             </x-stat-card>
-            <x-stat-card label="Returning customers" :value="number_format($report['returning_customers'])" tone="neutral">
-                <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg></x-slot>
-                2+ orders
+            <x-stat-card label="Commission paid" :value="\App\Support\Money::format($report['commission'], 0)" tone="neutral" :href="route('employees.payroll', array_filter(['from' => $start_date, 'to' => $end_date]))">
+                <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" /></svg></x-slot>
+                @if ($report['labor_revenue'] > 0)
+                    {{ number_format($report['commission'] / $report['labor_revenue'] * 100, 1) }}% of labor
+                @endif
             </x-stat-card>
         </div>
 
-        <x-card title="Top customers" description="Ranked by spend on completed orders." :flush="true">
-            @if (count($report['top_customers']) === 0)
-                <x-empty-state title="No purchases yet" description="Customers will rank here once they complete orders." />
-            @else
-                <div class="overflow-x-auto">
-                    <table class="t-table t-stack-table">
-                        <thead>
-                            <tr>
-                                <th scope="col" class="w-12">#</th>
-                                <th scope="col">Customer</th>
-                                <th scope="col" class="t-num">Orders</th>
-                                <th scope="col" class="t-num">Total spent</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($report['top_customers'] as $customer)
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
+            <x-card title="Top services" description="By labor revenue." :flush="true">
+                @if (empty($report['top_services']))
+                    <x-empty-state title="No services sold yet" description="Labor added to completed sales will rank here." />
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="t-table t-stack-table">
+                            <thead>
                                 <tr>
-                                    <td data-label="Rank" class="t-text-muted tabular-nums">{{ $loop->iteration }}</td>
-                                    <td data-label="Customer">
-                                        <a href="{{ route('customers.show', $customer['id']) }}" class="flex items-center gap-3 group">
-                                            <x-avatar :name="$customer['name']" size="sm" />
-                                            <span class="min-w-0 text-left">
-                                                <span class="block font-medium t-text-heading group-hover:text-[var(--color-accent)]">{{ $customer['name'] }}</span>
-                                                @if ($customer['email'])
-                                                    <span class="block text-xs t-text-muted truncate">{{ $customer['email'] }}</span>
-                                                @endif
-                                            </span>
-                                        </a>
-                                    </td>
-                                    <td data-label="Orders" class="t-num">{{ $customer['order_count'] }}</td>
-                                    <td data-label="Total spent" class="t-num font-semibold t-text-heading whitespace-nowrap">@money($customer['total_spent'])</td>
+                                    <th scope="col">Service</th>
+                                    <th scope="col" class="t-num">Jobs</th>
+                                    <th scope="col" class="t-num">Revenue</th>
+                                    <th scope="col" class="t-num">Commission</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </x-card>
+                            </thead>
+                            <tbody>
+                                @foreach ($report['top_services'] as $row)
+                                    <tr>
+                                        <td data-label="Service" class="font-medium t-text-heading">{{ $row['name'] }}</td>
+                                        <td data-label="Jobs" class="t-num">{{ number_format($row['jobs']) }}</td>
+                                        <td data-label="Revenue" class="t-num font-semibold t-text-heading whitespace-nowrap">@money($row['revenue'])</td>
+                                        <td data-label="Commission" class="t-num whitespace-nowrap">@money($row['commission'])</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </x-card>
+
+            <x-card title="By employee" description="Jobs and commission per person." :flush="true">
+                @if (empty($report['by_employee']))
+                    <x-empty-state title="No assigned jobs yet" description="Assign an employee to each service in New Sale to see this." />
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="t-table t-stack-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Employee</th>
+                                    <th scope="col" class="t-num">Jobs</th>
+                                    <th scope="col" class="t-num">Labor</th>
+                                    <th scope="col" class="t-num">Commission</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($report['by_employee'] as $row)
+                                    <tr>
+                                        <td data-label="Employee">
+                                            <a href="{{ route('employees.show', array_filter(['employee' => $row['id'], 'from' => $start_date, 'to' => $end_date])) }}" class="flex items-center gap-3 group">
+                                                <x-avatar :name="$row['name']" size="sm" />
+                                                <span class="min-w-0 text-left">
+                                                    <span class="block font-medium t-text-heading group-hover:text-[var(--color-accent)]">{{ $row['name'] }}</span>
+                                                    @if ($row['position'])
+                                                        <span class="block text-xs t-text-muted">{{ $row['position'] }}</span>
+                                                    @endif
+                                                </span>
+                                            </a>
+                                        </td>
+                                        <td data-label="Jobs" class="t-num">{{ number_format($row['jobs']) }}</td>
+                                        <td data-label="Labor" class="t-num whitespace-nowrap">@money($row['revenue'])</td>
+                                        <td data-label="Commission" class="t-num font-semibold t-text-heading whitespace-nowrap">@money($row['commission'])</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </x-card>
+        </div>
 
     @else
         {{-- ===================== Sales ===================== --}}
-        <!-- Date range -->
-        <form method="GET" action="{{ route('reports.index') }}" class="t-card rounded-xl border px-4 sm:px-6 py-4 mb-4 sm:mb-6 flex flex-col sm:flex-row sm:items-end gap-3">
-            <input type="hidden" name="tab" value="sales">
-            <x-field label="From" for="start_date" class="sm:w-44">
-                <input type="date" id="start_date" name="start_date" value="{{ $start_date }}" class="t-input t-control">
-            </x-field>
-            <x-field label="To" for="end_date" class="sm:w-44">
-                <input type="date" id="end_date" name="end_date" value="{{ $end_date }}" class="t-input t-control">
-            </x-field>
-            <div class="flex gap-2">
-                <x-button type="submit">Apply</x-button>
-                @if ($start_date || $end_date)
-                    <x-button variant="secondary" :href="route('reports.index', ['tab' => 'sales'])">All time</x-button>
-                @endif
-            </div>
-            <p class="sm:ml-auto text-xs t-text-muted sm:text-right">
-                @if ($start_date || $end_date)
-                    Showing {{ $start_date ? \Illuminate\Support\Carbon::parse($start_date)->format('M j, Y') : 'the beginning' }} – {{ $end_date ? \Illuminate\Support\Carbon::parse($end_date)->format('M j, Y') : 'today' }}
-                @else
-                    Showing all time
-                @endif
-                <br>Completed sales only
-            </p>
-        </form>
+        @include('reports.partials.range', ['tab' => 'sales'])
 
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-4 sm:mb-6">
             <x-stat-card label="Net revenue" :value="\App\Support\Money::format($report['net_revenue'], 0)" tone="accent">
                 <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></x-slot>
-                incl. tax
+                incl. tax &middot; @money($report['labor_revenue'], 0) labor
             </x-stat-card>
             <x-stat-card label="Gross profit" :value="\App\Support\Money::format($report['gross_profit'], 0)" tone="success">
                 <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg></x-slot>

@@ -21,11 +21,15 @@ class SettingController extends Controller
             'business_email' => 'nullable|email|max:255',
             'address' => 'nullable|string',
             'currency' => 'required|string|max:10',
+            // Entered as a percentage (8 = 8%), stored as a fraction like sales.tax_rate
+            'tax_rate' => 'required|numeric|min:0|max:100',
             'timezone' => 'required|string|max:50',
             'low_stock_alerts' => 'boolean',
             'weekly_sales_summary' => 'boolean',
             'auto_archive_orders' => 'boolean',
         ]);
+
+        $validated['tax_rate'] = round($validated['tax_rate'] / 100, 4);
 
         // Set un-checked booleans to false
         $validated['low_stock_alerts'] = $request->has('low_stock_alerts');

@@ -1,21 +1,21 @@
 <?php
 
-use App\Http\Controllers\Api\CustomerController as ApiCustomerController;
 use App\Http\Controllers\Api\ProductController as ApiProductController;
-use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return redirect()->route('login');
-});
+// Public customer website: services and parts availability, no login needed
+Route::get('/', [PublicController::class, 'home'])->name('home');
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -23,7 +23,6 @@ Route::middleware('auth')->group(function () {
     // API Search Routes (Used for Sales and global search)
     Route::get('/api/search', [SearchController::class, 'search'])->name('api.search');
     Route::get('/api/products/search', [ApiProductController::class, 'search'])->name('api.products.search');
-    Route::get('/api/customers/search', [ApiCustomerController::class, 'search'])->name('api.customers.search');
 
     // Inventory
     Route::resource('inventory', ProductController::class)->parameters([
@@ -31,14 +30,19 @@ Route::middleware('auth')->group(function () {
     ]);
     Route::get('/inventory/export/csv', [ProductController::class, 'export'])->name('inventory.export');
 
-    // Sales
+    // Sales (export is registered before the resource so "export" isn't read as a sale ID)
+    Route::get('/sales/export', [SaleController::class, 'export'])->name('sales.export');
     Route::resource('sales', SaleController::class)->except(['edit', 'update', 'destroy']);
+
+    // Services (labor) offered by the shop
+    Route::resource('services', ServiceController::class)->except(['show']);
 
     // Suppliers
     Route::resource('suppliers', SupplierController::class);
 
-    // Customers
-    Route::resource('customers', CustomerController::class);
+    // Employees and their pay (payroll before the resource, same reason as sales export)
+    Route::get('/employees/payroll', [EmployeeController::class, 'payroll'])->name('employees.payroll');
+    Route::resource('employees', EmployeeController::class);
 
     // Reports
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');

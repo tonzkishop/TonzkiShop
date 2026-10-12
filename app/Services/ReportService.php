@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Category;
-use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -85,8 +85,12 @@ class ReportService
             ])
             ->all();
 
+        $laborRevenue = $saleIds->isEmpty() ? 0.0 : (float) SaleItem::whereIn('sale_id', $saleIds)
+            ->whereNotNull('service_id')->sum('subtotal');
+
         return [
             'net_revenue' => $netRevenue,
+            'labor_revenue' => $laborRevenue,
             'gross_profit' => $grossProfit,
             'margin' => $netRevenue > 0 ? $grossProfit / $netRevenue * 100 : 0.0,
             'total_orders' => $totalOrders,
@@ -131,33 +135,66 @@ class ReportService
     }
 
     /**
-     * Customer analytics. Spend counts completed sales only.
+     * Labor analytics: services performed on completed sales in the date range,
+     * with commission per employee.
      */
-    public function customerReport(): array
+    public function laborReport(?string $startDate = null, ?string $endDate = null): array
     {
-        $completed = fn ($q) => $q->where('status', 'completed');
+        $jobs = SaleItem::query()
+            ->whereNotNull('service_id')
+            ->whereHas('sale', function ($q) use ($startDate, $endDate) {
+                $q->where('status', 'completed');
+                if ($startDate) {
+                    $q->whereDate('created_at', '>=', $startDate);
+                }
+                if ($endDate) {
+                    $q->whereDate('created_at', '<=', $endDate);
+                }
+            });
 
-        $topCustomers = Customer::withCount(['sales as order_count' => $completed])
-            ->withSum(['sales as total_spent' => $completed], 'total')
-            ->orderByDesc('total_spent')
-            ->take(10)
+        $topServices = (clone $jobs)
+            ->selectRaw('service_id, MAX(description) as name, SUM(quantity) as jobs, SUM(subtotal) as revenue, SUM(commission) as commission')
+            ->groupBy('service_id')
+            ->orderByDesc('revenue')
+            ->limit(10)
             ->get()
-            ->filter(fn ($c) => $c->order_count > 0)
-            ->map(fn ($customer) => [
-                'id' => $customer->id,
-                'name' => $customer->name,
-                'email' => $customer->email,
-                'order_count' => (int) $customer->order_count,
-                'total_spent' => (float) ($customer->total_spent ?? 0.0),
+            ->map(fn ($row) => [
+                'name' => $row->name,
+                'jobs' => (int) $row->jobs,
+                'revenue' => (float) $row->revenue,
+                'commission' => (float) $row->commission,
             ])
+            ->all();
+
+        $perEmployee = (clone $jobs)
+            ->whereNotNull('employee_id')
+            ->selectRaw('employee_id, COUNT(*) as jobs, SUM(subtotal) as revenue, SUM(commission) as commission')
+            ->groupBy('employee_id')
+            ->get()
+            ->keyBy('employee_id');
+
+        $employees = Employee::whereIn('id', $perEmployee->keys())->get()->keyBy('id');
+
+        $byEmployee = $perEmployee
+            ->map(fn ($row, $id) => [
+                'id' => $id,
+                'name' => $employees[$id]->name ?? 'Former employee',
+                'position' => $employees[$id]->position ?? null,
+                'jobs' => (int) $row->jobs,
+                'revenue' => (float) $row->revenue,
+                'commission' => (float) $row->commission,
+            ])
+            ->sortByDesc('revenue')
             ->values()
             ->all();
 
         return [
-            'total_customers' => Customer::count(),
-            'new_customers' => Customer::where('created_at', '>=', Carbon::now()->subDays(30))->count(),
-            'returning_customers' => Customer::has('sales', '>=', 2)->count(),
-            'top_customers' => $topCustomers,
+            'labor_revenue' => (float) (clone $jobs)->sum('subtotal'),
+            'jobs' => (int) (clone $jobs)->count(),
+            'commission' => (float) (clone $jobs)->sum('commission'),
+            'unassigned' => (int) (clone $jobs)->whereNull('employee_id')->count(),
+            'top_services' => $topServices,
+            'by_employee' => $byEmployee,
         ];
     }
 }

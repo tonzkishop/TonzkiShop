@@ -37,6 +37,10 @@
                                     <div class="flex items-center gap-3">
                                         @if ($item->product && $item->product->primary_image)
                                             <img src="{{ $item->product->primary_image->public_url }}" alt="" class="w-10 h-10 rounded-lg object-cover border t-border shrink-0" data-print-hide>
+                                        @elseif ($item->isService())
+                                            <span class="t-tone-accent w-10 h-10 rounded-lg flex items-center justify-center shrink-0" aria-hidden="true" data-print-hide>
+                                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z" /></svg>
+                                            </span>
                                         @else
                                             <span class="t-tone-neutral w-10 h-10 rounded-lg flex items-center justify-center shrink-0" aria-hidden="true" data-print-hide>
                                                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
@@ -46,6 +50,11 @@
                                             @if ($item->product)
                                                 <a href="{{ route('inventory.show', $item->product) }}" class="font-medium t-text-heading hover:text-[var(--color-accent)]">{{ $item->product->name }}</a>
                                                 <div class="text-xs t-text-muted font-mono">{{ $item->product->sku }}</div>
+                                            @elseif ($item->isService())
+                                                <span class="font-medium t-text-heading">{{ $item->name }}</span>
+                                                <div class="text-xs t-text-muted">
+                                                    Labor{{ $item->employee ? ' · by '.$item->employee->name : '' }}
+                                                </div>
                                             @else
                                                 <span class="font-medium t-text-heading">Product no longer available</span>
                                             @endif
@@ -83,39 +92,19 @@
         <!-- Side details -->
         <div class="space-y-4 sm:space-y-6">
             <x-card title="Customer">
-                @if ($sale->customer)
-                    <a href="{{ route('customers.show', $sale->customer) }}" class="flex items-center gap-3 group">
-                        <x-avatar :name="$sale->customer->name" />
-                        <div class="min-w-0">
-                            <div class="font-medium t-text-heading group-hover:text-[var(--color-accent)] truncate">{{ $sale->customer->name }}</div>
-                            <div class="text-sm t-text-muted truncate">{{ $sale->customer->email ?? 'No email on file' }}</div>
-                        </div>
-                    </a>
-                    @if ($sale->customer->phone || $sale->customer->address)
-                        <dl class="mt-4 pt-4 border-t t-border-light space-y-3 text-sm">
-                            @if ($sale->customer->phone)
-                                <div>
-                                    <dt class="t-text-muted text-xs">Phone</dt>
-                                    <dd class="t-text-heading">{{ $sale->customer->phone }}</dd>
-                                </div>
+                <div class="flex items-center gap-3">
+                    <x-avatar :name="$sale->customer_name ?: 'Walk in'" />
+                    <div class="min-w-0">
+                        <div class="font-medium t-text-heading truncate">{{ $sale->customer_label }}</div>
+                        <div class="text-sm t-text-muted truncate">
+                            @if ($sale->customer_phone)
+                                <a href="tel:{{ $sale->customer_phone }}" class="t-link">{{ $sale->customer_phone }}</a>
+                            @else
+                                No phone recorded
                             @endif
-                            @if ($sale->customer->address)
-                                <div>
-                                    <dt class="t-text-muted text-xs">Address</dt>
-                                    <dd class="t-text-heading">{{ $sale->customer->address }}</dd>
-                                </div>
-                            @endif
-                        </dl>
-                    @endif
-                @else
-                    <div class="flex items-center gap-3">
-                        <x-avatar name="Walk in" />
-                        <div>
-                            <div class="font-medium t-text-heading">Walk-in customer</div>
-                            <div class="text-sm t-text-muted">No account attached</div>
                         </div>
                     </div>
-                @endif
+                </div>
             </x-card>
 
             <x-card title="Order details">
@@ -124,6 +113,13 @@
                         <dt class="t-text-muted">Status</dt>
                         <dd><x-status-badge :status="$sale->status" /></dd>
                     </div>
+                    @php $commission = $sale->items->sum('commission'); @endphp
+                    @if ($commission > 0)
+                        <div class="flex justify-between gap-4" data-print-hide>
+                            <dt class="t-text-muted">Commission paid</dt>
+                            <dd class="t-text-heading tabular-nums">@money($commission)</dd>
+                        </div>
+                    @endif
                     <div class="flex justify-between gap-4">
                         <dt class="t-text-muted">Items</dt>
                         <dd class="t-text-heading tabular-nums">{{ $sale->items->sum('quantity') }}</dd>

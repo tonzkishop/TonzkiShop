@@ -41,6 +41,15 @@
                     </x-field>
                 </div>
 
+                <x-field label="Supplier" for="supplier_id" hint="Who you buy this part from.">
+                    <select name="supplier_id" id="supplier_id" class="t-input t-control">
+                        <option value="">No supplier</option>
+                        @foreach ($suppliers as $supplier)
+                            <option value="{{ $supplier->id }}" @selected((string) $value('supplier_id') === (string) $supplier->id)>{{ $supplier->name }}</option>
+                        @endforeach
+                    </select>
+                </x-field>
+
                 <x-field label="Description" for="description">
                     <textarea name="description" id="description" rows="4" placeholder="Fitment, material, brand, anything that helps identify the part…" class="t-input t-control">{{ $value('description') }}</textarea>
                 </x-field>

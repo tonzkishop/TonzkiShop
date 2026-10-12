@@ -116,6 +116,20 @@
                         <dd class="t-dl-value">{{ $product->category->name ?? 'Uncategorized' }}</dd>
                     </div>
                     <div class="t-dl-row">
+                        <dt class="t-dl-term">Supplier</dt>
+                        <dd class="t-dl-value">
+                            @if ($product->supplier)
+                                <a href="{{ route('suppliers.show', $product->supplier) }}" class="t-link">{{ $product->supplier->name }}</a>
+                                @if ($product->supplier->contact_person || $product->supplier->phone)
+                                    <span class="block text-xs t-text-muted mt-0.5">{{ collect([$product->supplier->contact_person, $product->supplier->phone])->filter()->implode(' · ') }}</span>
+                                @endif
+                            @else
+                                <span class="t-text-muted">No supplier set</span>
+                                <a href="{{ route('inventory.edit', $product) }}" class="t-link text-sm ml-1">Add one</a>
+                            @endif
+                        </dd>
+                    </div>
+                    <div class="t-dl-row">
                         <dt class="t-dl-term">SKU</dt>
                         <dd class="t-dl-value font-mono text-sm">{{ $product->sku }}</dd>
                     </div>
