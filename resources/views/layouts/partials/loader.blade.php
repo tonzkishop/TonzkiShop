@@ -4,7 +4,7 @@
         <x-brand-mark class="w-16 h-16 rounded-2xl" />
     </div>
     <div class="text-center">
-        <div class="text-lg font-semibold tracking-tight t-text-heading">Tonzki MC Shop</div>
+        <x-brand-wordmark class="text-xl" />
         <div class="mt-1 text-xs t-text-muted uppercase tracking-widest">Motoparts Admin</div>
     </div>
     <div class="splash-track" aria-hidden="true"></div>

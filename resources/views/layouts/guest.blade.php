@@ -25,9 +25,8 @@
 
             <!-- Brand panel (desktop) -->
             <aside class="hidden lg:flex lg:w-1/2 xl:w-[45%] t-brand-panel relative flex-col justify-between p-12 xl:p-16 overflow-hidden">
-                <a href="/" class="flex items-center gap-3 w-fit">
-                    <x-brand-mark class="w-10 h-10" />
-                    <span class="font-bold text-xl tracking-tight text-white">Tonzki MC Shop</span>
+                <a href="/" class="block w-full max-w-sm">
+                    <img src="{{ asset('images/tonzki-logo.webp') }}" alt="Tonzki Motorcycle Shop" class="t-brand-logo w-full h-auto" width="1999" height="855">
                 </a>
 
                 <div class="max-w-md">
@@ -80,7 +79,7 @@
                     <!-- Compact brand for mobile / tablet -->
                     <a href="/" class="lg:hidden flex items-center justify-center gap-3 mb-8">
                         <x-brand-mark class="w-10 h-10" />
-                        <span class="font-bold text-xl tracking-tight t-text-heading">Tonzki MC Shop</span>
+                        <x-brand-wordmark class="text-xl" />
                     </a>
 
                     <div class="t-card border rounded-2xl p-6 sm:p-8">

@@ -7,11 +7,12 @@ const DEFAULT_ACCENT = 'blue';
 
 const THEMES = ['light', 'dark', 'eye-care', 'system'];
 const ACCENTS = [
-    { id: 'blue',    label: 'Blue',    swatch: '#2563eb' },
-    { id: 'emerald', label: 'Emerald', swatch: '#047857' },
-    { id: 'violet',  label: 'Violet',  swatch: '#7c3aed' },
-    { id: 'rose',    label: 'Rose',    swatch: '#e11d48' },
-    { id: 'amber',   label: 'Amber',   swatch: '#b45309' },
+    // Blue and Racing Red come from the Tonzki logo; 'rose' keeps its id so saved prefs still match
+    { id: 'blue',    label: 'Tonzki Blue', swatch: '#1460f0' },
+    { id: 'rose',    label: 'Racing Red',  swatch: '#d4121e' },
+    { id: 'emerald', label: 'Emerald',     swatch: '#047857' },
+    { id: 'violet',  label: 'Violet',      swatch: '#7c3aed' },
+    { id: 'amber',   label: 'Amber',       swatch: '#b45309' },
 ];
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');

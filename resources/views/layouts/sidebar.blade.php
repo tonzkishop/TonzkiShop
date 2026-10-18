@@ -3,14 +3,14 @@
               fixed inset-y-0 left-0 z-50 lg:static lg:z-auto lg:h-full"
        :class="sidebarOpen ? 'is-open' : ''">
     <!-- Logo -->
-    <div class="h-16 flex items-center px-6 border-b t-sidebar-border">
-        <a href="{{ route('dashboard') }}" class="flex items-center gap-3 text-white">
-            <x-brand-mark class="w-8 h-8" />
-            <span class="font-bold text-lg tracking-tight text-white">Tonzki MC Shop</span>
+    {{-- Logo banner: same height as a full-width banner (~110px) but narrower; object-fill squeezes it to fit --}}
+    <div class="relative shrink-0 px-6 py-2 border-b t-sidebar-border">
+        <a href="{{ route('dashboard') }}" class="block">
+            <img src="{{ asset('images/tonzki-logo.webp') }}" alt="Tonzki MC Shop" class="block w-full h-[110px] object-fill rounded-md" width="1999" height="855">
         </a>
 
         <!-- Close drawer (mobile / tablet) -->
-        <button type="button" @click="sidebarOpen = false" class="ml-auto lg:hidden p-1 rounded-md text-white/70 hover:text-white hover:bg-white/10 transition-colors" aria-label="Close menu">
+        <button type="button" @click="sidebarOpen = false" class="absolute right-2 top-1/2 -translate-y-1/2 lg:hidden p-1 rounded-md bg-black/60 text-white/80 hover:text-white hover:bg-black/80 transition-colors" aria-label="Close menu">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>

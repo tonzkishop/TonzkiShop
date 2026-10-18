@@ -3,7 +3,7 @@
     <section class="t-brand-panel">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-5 gap-10 items-center">
             <div class="lg:col-span-3">
-                <p class="text-sm font-semibold uppercase tracking-widest t-brand-highlight">Motorcycle parts &amp; repair</p>
+                <p class="t-race-tag text-xs sm:text-sm"><span class="t-race-tag-bar">Motorcycle parts &amp; repair</span></p>
                 <h1 class="mt-3 text-3xl sm:text-5xl font-semibold leading-tight tracking-tight text-white">
                     Check if your part is in stock <span class="t-brand-highlight">before you ride over.</span>
                 </h1>
@@ -20,10 +20,8 @@
             </div>
 
             <div class="lg:col-span-2 rounded-2xl border border-white/15 bg-white/5 p-6 text-sm space-y-4">
-                <div class="flex items-center gap-3">
-                    <x-brand-mark class="w-10 h-10" />
-                    <div class="font-semibold text-white">{{ $store->store_name }}</div>
-                </div>
+                <img src="{{ asset('images/tonzki-logo.webp') }}" alt="{{ $store->store_name }}" class="t-brand-logo w-full h-auto" width="1999" height="855">
+                <div class="font-semibold text-white">{{ $store->store_name }}</div>
                 @if ($store->address)
                     <div class="flex gap-3">
                         <svg class="w-5 h-5 shrink-0 t-brand-highlight" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
