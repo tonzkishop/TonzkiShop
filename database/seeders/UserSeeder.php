@@ -10,10 +10,13 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
+        // Set SEED_USER_PASSWORD on public deployments; 'password' is for local dev only
+        $password = Hash::make(env('SEED_USER_PASSWORD', 'password'));
+
         User::create([
             'name' => 'Tonzki Tonzki',
             'email' => 'admin@tonzkimcshop.com',
-            'password' => Hash::make('password'),
+            'password' => $password,
             'role' => 'admin',
             'is_active' => true,
         ]);
@@ -21,7 +24,7 @@ class UserSeeder extends Seeder
         User::create([
             'name' => 'Staff User',
             'email' => 'staff@tonzkimcshop.com',
-            'password' => Hash::make('password'),
+            'password' => $password,
             'role' => 'staff',
             'is_active' => true,
         ]);

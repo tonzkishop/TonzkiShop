@@ -29,8 +29,8 @@ class ProductController extends Controller
             if ($filters['search']) {
                 $search = $filters['search'];
                 $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('sku', 'like', "%{$search}%");
+                    $q->whereLike('name', "%{$search}%")
+                        ->orWhereLike('sku', "%{$search}%");
                 });
             }
 

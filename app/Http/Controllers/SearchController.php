@@ -25,7 +25,7 @@ class SearchController extends Controller
 
         // Active products only (the OR is grouped so it can't bypass is_active)
         $results = $results->merge(Product::where('is_active', true)
-            ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('sku', 'like', $like))
+            ->where(fn ($q) => $q->whereLike('name', $like)->orWhereLike('sku', $like))
             ->take(5)
             ->get()
             ->map(fn ($product) => [
@@ -37,7 +37,7 @@ class SearchController extends Controller
             ]));
 
         $results = $results->merge(Service::where('is_active', true)
-            ->where('name', 'like', $like)
+            ->whereLike('name', $like)
             ->take(3)
             ->get()
             ->map(fn ($service) => [
@@ -49,7 +49,7 @@ class SearchController extends Controller
             ]));
 
         $results = $results->merge(Employee::where('is_active', true)
-            ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('position', 'like', $like))
+            ->where(fn ($q) => $q->whereLike('name', $like)->orWhereLike('position', $like))
             ->take(3)
             ->get()
             ->map(fn ($employee) => [
@@ -61,7 +61,7 @@ class SearchController extends Controller
             ]));
 
         $results = $results->merge(Supplier::where('is_active', true)
-            ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('email', 'like', $like))
+            ->where(fn ($q) => $q->whereLike('name', $like)->orWhereLike('email', $like))
             ->take(3)
             ->get()
             ->map(fn ($supplier) => [
@@ -72,7 +72,7 @@ class SearchController extends Controller
                 'url' => route('suppliers.show', $supplier),
             ]));
 
-        $results = $results->merge(Sale::where(fn ($q) => $q->where('order_number', 'like', $like)->orWhere('customer_name', 'like', $like))
+        $results = $results->merge(Sale::where(fn ($q) => $q->whereLike('order_number', $like)->orWhereLike('customer_name', $like))
             ->latest()
             ->take(3)
             ->get()

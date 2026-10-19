@@ -12,7 +12,7 @@ class ServiceController extends Controller
         $query = Service::where('is_active', true)->withCount(['saleItems as times_sold' => fn ($q) => $q->whereHas('sale', fn ($s) => $s->where('status', 'completed'))]);
 
         if ($search = $request->query('search')) {
-            $query->where('name', 'like', "%{$search}%");
+            $query->whereLike('name', "%{$search}%");
         }
 
         $services = $query->orderBy('name')->paginate(15)->withQueryString();

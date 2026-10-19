@@ -132,9 +132,9 @@ class SaleController extends Controller
         if ($search = $request->query('search')) {
             // Grouped so the OR can't escape the status filter below
             $query->where(function ($q) use ($search) {
-                $q->where('order_number', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhere('customer_phone', 'like', "%{$search}%");
+                $q->whereLike('order_number', "%{$search}%")
+                    ->orWhereLike('customer_name', "%{$search}%")
+                    ->orWhereLike('customer_phone', "%{$search}%");
             });
         }
 
