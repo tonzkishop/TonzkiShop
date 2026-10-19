@@ -45,7 +45,7 @@ class ShopFeaturesTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->put(route('settings.update'), [
-            'store_name' => 'Tonzki MC Shop', 'currency' => 'PHP', 'timezone' => 'Asia/Manila', 'tax_rate' => 12,
+            'store_name' => 'Tonzki MC Shop', 'timezone' => 'Asia/Manila', 'tax_rate' => 12,
         ])->assertRedirect(route('settings.index'));
 
         $this->assertEqualsWithDelta(0.12, (float) StoreSetting::getSettings()->tax_rate, 0.00001);
@@ -55,7 +55,7 @@ class ShopFeaturesTest extends TestCase
         $this->actingAs($user)->get(route('sales.create'))->assertOk()->assertSee('Tax (12%)');
 
         $this->actingAs($user)->put(route('settings.update'), [
-            'store_name' => 'Tonzki MC Shop', 'currency' => 'PHP', 'timezone' => 'Asia/Manila', 'tax_rate' => 150,
+            'store_name' => 'Tonzki MC Shop', 'timezone' => 'Asia/Manila', 'tax_rate' => 150,
         ])->assertSessionHasErrors('tax_rate');
     }
 

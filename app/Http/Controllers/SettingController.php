@@ -20,7 +20,6 @@ class SettingController extends Controller
             'store_name' => 'required|string|max:255',
             'business_email' => 'nullable|email|max:255',
             'address' => 'nullable|string',
-            'currency' => 'required|string|max:10',
             // Entered as a percentage (8 = 8%), stored as a fraction like sales.tax_rate
             'tax_rate' => 'required|numeric|min:0|max:100',
             'timezone' => 'required|string|max:50',

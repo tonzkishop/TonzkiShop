@@ -39,17 +39,10 @@
         <section class="{{ $section }}" aria-labelledby="regional-heading">
             <div>
                 <h2 id="regional-heading" class="font-semibold t-text-heading">Regional</h2>
-                <p class="mt-1 text-sm t-text-muted">Currency and sales tax apply to every price, sale, and receipt.</p>
+                <p class="mt-1 text-sm t-text-muted">Prices are in Philippine pesos (₱). Sales tax applies to every sale and receipt.</p>
             </div>
             <x-card class="lg:col-span-2">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <x-field label="Currency" for="currency">
-                        <select id="currency" name="currency" class="t-input t-control">
-                            @foreach (['PHP' => 'Philippine peso (₱)', 'USD' => 'US dollar ($)', 'EUR' => 'Euro (€)'] as $code => $label)
-                                <option value="{{ $code }}" @selected(old('currency', $settings->currency) === $code)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </x-field>
                     <x-field label="Sales tax" for="tax_rate" hint="Added to every new sale. Past sales keep the rate they were charged.">
                         <div class="relative">
                             <input id="tax_rate" type="number" name="tax_rate" step="0.01" min="0" max="100"

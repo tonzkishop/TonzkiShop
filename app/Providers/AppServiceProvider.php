@@ -20,7 +20,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // @money($amount) / @money($amount, 0) — formatted in the store's currency
+        // @money($amount) / @money($amount, 0) — formatted in pesos (App\Support\Money)
         Blade::directive('money', fn (string $expression) => "<?php echo e(\App\Support\Money::format({$expression})); ?>");
 
         // @currency — just the symbol, e.g. for JS-rendered totals

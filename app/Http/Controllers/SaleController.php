@@ -7,8 +7,8 @@ use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Service;
-use App\Models\StoreSetting;
 use App\Services\SaleService;
+use App\Support\Money;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -85,7 +85,7 @@ class SaleController extends Controller
         $from = $request->query('from');
         $to = $request->query('to');
         $name = 'sales'.($from ? "_from_{$from}" : '').($to ? "_to_{$to}" : '').'.csv';
-        $currency = StoreSetting::getSettings()->currency;
+        $currency = Money::CODE;
 
         return response()->streamDownload(function () use ($sales, $currency) {
             $out = fopen('php://output', 'w');

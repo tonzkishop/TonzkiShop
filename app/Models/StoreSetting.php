@@ -10,7 +10,6 @@ class StoreSetting extends Model
         'store_name',
         'business_email',
         'address',
-        'currency',
         'tax_rate',
         'timezone',
         'low_stock_alerts',
@@ -37,7 +36,6 @@ class StoreSetting extends Model
             ['id' => 1],
             [
                 'store_name' => 'Tonzki MC Shop',
-                'currency' => 'USD',
                 'timezone' => 'UTC',
             ]
         );
