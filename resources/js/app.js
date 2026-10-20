@@ -115,6 +115,51 @@ Alpine.data('themeManager', () => ({
     }
 }));
 
+// Header bell. Alerts are worked out on the server; this remembers which ones the
+// user has seen (per user, in this browser). An alert's key changes when its
+// situation changes, e.g. stock drops again, so it shows as unread again.
+Alpine.data('notificationBell', (keys, userId) => ({
+    open: false,
+    seen: [],
+    storageKey: `tonzki_seen_notifications_${userId}`,
+
+    init() {
+        try {
+            this.seen = JSON.parse(localStorage.getItem(this.storageKey) || '[]');
+        } catch {
+            this.seen = [];
+        }
+    },
+
+    get unreadCount() {
+        return keys.filter((key) => !this.seen.includes(key)).length;
+    },
+
+    isUnread(key) {
+        return !this.seen.includes(key);
+    },
+
+    toggle() {
+        this.open = !this.open;
+    },
+
+    markRead(key) {
+        if (!this.seen.includes(key)) this.save([...this.seen, key]);
+    },
+
+    markAllRead() {
+        this.save([...keys]);
+    },
+
+    // Only keep keys for alerts that still exist, so the list never grows forever
+    save(seen) {
+        this.seen = seen.filter((key) => keys.includes(key));
+        try {
+            localStorage.setItem(this.storageKey, JSON.stringify(this.seen));
+        } catch {}
+    },
+}));
+
 // ------------------------------------------------------------------
 // Loading screen (first load of the session) + page-transition bar
 // ------------------------------------------------------------------
