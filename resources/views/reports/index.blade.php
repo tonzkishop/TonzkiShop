@@ -197,9 +197,18 @@
         </div>
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
-            <x-card class="xl:col-span-2" title="Monthly revenue" description="Last 6 months, completed sales">
+            @php $groupLabel = strtolower(\App\Services\ReportService::CHART_GROUPS[$chart['group']]); @endphp
+            <x-card class="xl:col-span-2" :title="'Revenue by '.$groupLabel" :description="($start_date || $end_date ? 'Selected range' : 'Recent '.\Illuminate\Support\Str::plural($groupLabel)).', completed sales'">
+                <x-slot name="actions">
+                    <nav class="t-segmented" aria-label="Group revenue by">
+                        @foreach (\App\Services\ReportService::CHART_GROUPS as $key => $label)
+                            <a href="{{ route('reports.index', array_filter(['tab' => 'sales', 'start_date' => $start_date, 'end_date' => $end_date, 'group' => $key])) }}" data-in-place
+                               class="t-segment" @if ($chart['group'] === $key) aria-current="page" @endif>{{ $label }}</a>
+                        @endforeach
+                    </nav>
+                </x-slot>
                 <div class="relative h-72">
-                    <canvas id="monthlyRevenueChart" aria-label="Bar chart of monthly revenue for the last 6 months" role="img"></canvas>
+                    <canvas id="revenueChart" data-labels='@json($chart['labels'])' data-values='@json($chart['values'])' aria-label="Bar chart of revenue by {{ $groupLabel }}" role="img"></canvas>
                 </div>
             </x-card>
 
@@ -258,12 +267,9 @@
 
         @push('scripts')
         <script>
-            document.addEventListener('DOMContentLoaded', async () => {
-                const canvas = document.getElementById('monthlyRevenueChart');
-                if (! canvas || ! window.loadChart) return;
-
-                const Chart = await window.loadChart();
+            (() => {
                 const currency = @js(\App\Support\Money::symbol());
+                let chart = null;
 
                 // Colors come from the active theme's CSS variables so every mode and accent applies
                 const themeColors = () => {
@@ -274,49 +280,63 @@
                         bar: css.getPropertyValue('--color-accent').trim(),
                     };
                 };
-                const c = themeColors();
 
-                const chart = new Chart(canvas, {
-                    type: 'bar',
-                    data: {
-                        labels: @js($report['monthly_labels']),
-                        datasets: [{
-                            label: 'Revenue',
-                            data: @js($report['monthly_revenue']),
-                            backgroundColor: c.bar,
-                            borderRadius: 6,
-                            maxBarThickness: 48,
-                        }],
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: { display: false },
-                            tooltip: {
-                                callbacks: {
-                                    label: (ctx) => ' ' + currency + Number(ctx.parsed.y).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                // Draws from the canvas's data attributes, so it can re-draw after the filters swap the page in place
+                const draw = async (animate) => {
+                    const canvas = document.getElementById('revenueChart');
+                    if (! canvas || ! window.loadChart) return;
+
+                    const Chart = await window.loadChart();
+                    const c = themeColors();
+                    chart?.destroy();
+
+                    chart = new Chart(canvas, {
+                        type: 'bar',
+                        data: {
+                            labels: JSON.parse(canvas.dataset.labels),
+                            datasets: [{
+                                label: 'Revenue',
+                                data: JSON.parse(canvas.dataset.values),
+                                backgroundColor: c.bar,
+                                borderRadius: 6,
+                                maxBarThickness: 48,
+                            }],
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: animate ? undefined : false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    callbacks: {
+                                        label: (ctx) => ' ' + currency + Number(ctx.parsed.y).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                                    },
+                                },
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    border: { display: false },
+                                    grid: { color: c.grid },
+                                    ticks: { color: c.text, callback: (value) => currency + Number(value).toLocaleString() },
+                                },
+                                x: {
+                                    border: { display: false },
+                                    grid: { display: false },
+                                    ticks: { color: c.text },
                                 },
                             },
                         },
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                border: { display: false },
-                                grid: { color: c.grid },
-                                ticks: { color: c.text, callback: (value) => currency + Number(value).toLocaleString() },
-                            },
-                            x: {
-                                border: { display: false },
-                                grid: { display: false },
-                                ticks: { color: c.text },
-                            },
-                        },
-                    },
-                });
+                    });
+                };
+
+                document.addEventListener('DOMContentLoaded', () => draw(true));
+                window.addEventListener('page-swapped', () => draw(false));
 
                 // Re-color live when the user switches theme or accent
                 window.addEventListener('theme-changed', () => {
+                    if (! chart) return;
                     const n = themeColors();
                     chart.data.datasets[0].backgroundColor = n.bar;
                     chart.options.scales.y.grid.color = n.grid;
@@ -324,7 +344,7 @@
                     chart.options.scales.x.ticks.color = n.text;
                     chart.update();
                 });
-            });
+            })();
         </script>
         @endpush
     @endif

@@ -214,6 +214,63 @@ window.addEventListener('pageshow', (e) => {
     }
 });
 
+// ------------------------------------------------------------------
+// In-place filters: links and GET forms marked data-in-place fetch the next page
+// and swap <main>'s content instead of reloading, so there's no flash and the
+// scroll position stays put. Pages re-draw anything script-built (charts) on the
+// 'page-swapped' event. Any failure falls back to a normal navigation.
+// ------------------------------------------------------------------
+
+let swappedHistory = false;
+
+async function swapTo(url, { push = true } = {}) {
+    const main = document.querySelector('main');
+    if (!main) return (window.location.href = url);
+
+    try {
+        const response = await fetch(url, { headers: { Accept: 'text/html' }, credentials: 'same-origin' });
+        if (!response.ok || response.redirected) throw new Error('swap failed');
+
+        const next = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('main');
+        if (!next) throw new Error('no main');
+
+        const top = main.scrollTop;
+        main.innerHTML = next.innerHTML;
+        main.scrollTop = top;
+
+        if (push) {
+            swappedHistory = true;
+            history.pushState({ inPlace: true }, '', url);
+        }
+        window.dispatchEvent(new CustomEvent('page-swapped'));
+    } catch {
+        window.location.href = url;
+    }
+}
+
+// Capture phase, so this runs before the page-progress listeners and they see defaultPrevented
+document.addEventListener('click', (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const link = e.target.closest('a[data-in-place]');
+    if (!link) return;
+    e.preventDefault();
+    swapTo(link.href);
+}, true);
+
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form.matches('form[data-in-place]') || form.method.toLowerCase() !== 'get') return;
+    e.preventDefault();
+    const url = new URL(form.action, window.location.href);
+    url.search = new URLSearchParams(new FormData(form)).toString();
+    swapTo(url.toString());
+}, true);
+
+// Back/forward through in-place filters
+window.addEventListener('popstate', () => {
+    if (swappedHistory) swapTo(window.location.href, { push: false });
+});
+
 // Chart.js, loaded on demand so only pages with charts download it
 window.loadChart = () => import('chart.js/auto').then((module) => module.default);
 

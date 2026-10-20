@@ -12,8 +12,11 @@
     $hasRange = $start_date || $end_date;
 @endphp
 
-<form method="GET" action="{{ route('reports.index') }}" class="t-card rounded-xl border px-4 sm:px-6 py-4 mb-4 sm:mb-6">
+<form method="GET" action="{{ route('reports.index') }}" data-in-place class="t-card rounded-xl border px-4 sm:px-6 py-4 mb-4 sm:mb-6">
     <input type="hidden" name="tab" value="{{ $tab }}">
+    @if (request('group'))
+        <input type="hidden" name="group" value="{{ request('group') }}">
+    @endif
 
     <div class="flex flex-col lg:flex-row lg:items-end gap-3">
         <div class="grid grid-cols-2 gap-3 lg:w-80">
@@ -31,7 +34,7 @@
         <div class="flex gap-2">
             <x-button type="submit">Apply</x-button>
             @if ($hasRange)
-                <x-button variant="secondary" :href="route('reports.index', ['tab' => $tab])">All time</x-button>
+                <x-button variant="secondary" :href="route('reports.index', array_filter(['tab' => $tab, 'group' => request('group')]))" data-in-place>All time</x-button>
             @endif
         </div>
         <p class="lg:ml-auto text-xs t-text-muted lg:text-right">
@@ -47,7 +50,7 @@
     <div class="flex flex-wrap gap-2 mt-3" aria-label="Quick ranges">
         @foreach ($presets as $label => [$from, $to])
             @php $active = $start_date === $from->format('Y-m-d') && $end_date === $to->format('Y-m-d'); @endphp
-            <a href="{{ route('reports.index', ['tab' => $tab, 'start_date' => $from->format('Y-m-d'), 'end_date' => $to->format('Y-m-d')]) }}"
+            <a href="{{ route('reports.index', array_filter(['tab' => $tab, 'start_date' => $from->format('Y-m-d'), 'end_date' => $to->format('Y-m-d'), 'group' => request('group')])) }}" data-in-place
                class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors {{ $active ? 'border-transparent t-tone-accent' : 't-border t-text-secondary hover:bg-[var(--color-bg-hover)]' }}"
                @if ($active) aria-current="true" @endif>{{ $label }}</a>
         @endforeach
