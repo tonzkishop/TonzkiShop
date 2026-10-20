@@ -72,13 +72,4 @@ class PageRenderTest extends TestCase
             $this->actingAs($user)->get($url)->assertOk();
         }
     }
-
-    public function test_public_site_renders_for_guests(): void
-    {
-        Product::factory()->create();
-        Service::factory()->create();
-
-        $this->get(route('home'))->assertOk();
-        $this->get(route('home', ['q' => 'x', 'category' => 1, 'page' => 2]))->assertOk();
-    }
 }

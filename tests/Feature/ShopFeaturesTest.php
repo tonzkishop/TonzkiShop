@@ -83,27 +83,23 @@ class ShopFeaturesTest extends TestCase
             ->assertSee('Brakes');
     }
 
-    public function test_public_site_shows_availability_without_private_details(): void
+    public function test_root_url_is_the_staff_entry_point(): void
     {
-        Service::factory()->create(['name' => 'General tune-up', 'price' => 45]);
-        Service::factory()->create(['name' => 'Retired service', 'is_active' => false]);
-        $supplier = Supplier::create(['name' => 'Secret Supplier Co', 'is_active' => true]);
-        Product::factory()->create(['name' => 'Chain Kit', 'price' => 99, 'cost' => 61.37, 'quantity' => 37, 'minimum_stock' => 5, 'supplier_id' => $supplier->id]);
-        Product::factory()->create(['name' => 'Rear Shock', 'quantity' => 0]);
-        Product::factory()->create(['name' => 'Hidden Part', 'is_active' => false]);
+        // The customer website is a separate app; here "/" leads to the dashboard or login
+        $this->get('/')->assertRedirect('/dashboard');
+        $this->get('/dashboard')->assertRedirect(route('login'));
+    }
 
-        $this->get(route('home'))
+    public function test_services_page_links_to_the_customer_website_when_configured(): void
+    {
+        $user = User::factory()->create();
+
+        config(['services.customer_site.url' => null]);
+        $this->actingAs($user)->get(route('services.index'))->assertOk()->assertDontSee('View on website');
+
+        config(['services.customer_site.url' => 'https://shop.example.test']);
+        $this->actingAs($user)->get(route('services.index'))
             ->assertOk()
-            ->assertSee('General tune-up')
-            ->assertDontSee('Retired service')
-            ->assertSee('Chain Kit')
-            ->assertSee('In stock')
-            ->assertSee('Out of stock')
-            ->assertDontSee('Hidden Part')
-            ->assertDontSee('61.37')            // cost
-            ->assertDontSee('Secret Supplier Co') // supplier
-            ->assertSee('Staff login');
-
-        $this->get(route('home', ['q' => 'shock']))->assertOk()->assertSee('Rear Shock')->assertDontSee('Chain Kit');
+            ->assertSee('https://shop.example.test/#services', false);
     }
 }

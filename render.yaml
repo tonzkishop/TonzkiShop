@@ -23,6 +23,11 @@ services:
       - key: LOG_LEVEL
         value: warning
 
+      # The customer website's address, e.g. https://tonzkimcshop.onrender.com
+      # (Services -> "View on website"). Set it in the dashboard's Environment tab.
+      - key: CUSTOMER_URL
+        sync: false
+
       # Supabase -> Connect -> Session pooler (IPv4). Render can't reach Supabase's IPv6-only direct host.
       - key: DB_CONNECTION
         value: pgsql
