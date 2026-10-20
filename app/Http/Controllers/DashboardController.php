@@ -20,9 +20,9 @@ class DashboardController extends Controller
         $revenueLastMonth = $this->revenueBetween($lastMonth, $thisMonth->copy()->subSecond());
 
         // Orders that weren't cancelled, this month vs last month
-        $ordersThisMonth = Sale::where('status', '!=', 'cancelled')
+        $ordersThisMonth = Sale::orders()->where('status', '!=', 'cancelled')
             ->whereBetween('created_at', [$thisMonth, now()])->count();
-        $ordersLastMonth = Sale::where('status', '!=', 'cancelled')
+        $ordersLastMonth = Sale::orders()->where('status', '!=', 'cancelled')
             ->whereBetween('created_at', [$lastMonth, $thisMonth->copy()->subSecond()])->count();
 
         $activeProducts = Product::where('is_active', true);

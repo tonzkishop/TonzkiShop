@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,7 @@ class Sale extends Model
 
     protected $fillable = [
         'order_number',
+        'type',
         'customer_name',
         'customer_phone',
         'subtotal',
@@ -20,7 +22,15 @@ class Sale extends Model
         'tax_amount',
         'total',
         'status',
+        'return_reason',
+        'purchase_date',
         'created_by',
+    ];
+
+    public const RETURN_REASONS = [
+        'defect' => 'Defect',
+        'warranty' => 'Warranty',
+        'change_of_mind' => 'Change of mind',
     ];
 
     protected function casts(): array
@@ -30,7 +40,35 @@ class Sale extends Model
             'tax_rate' => 'decimal:4',
             'tax_amount' => 'decimal:2',
             'total' => 'decimal:2',
+            'purchase_date' => 'date',
         ];
+    }
+
+    /**
+     * Only real sales count as orders; returns and exchanges adjust revenue but aren't new orders.
+     */
+    public function scopeOrders(Builder $query): Builder
+    {
+        return $query->where('type', 'sale');
+    }
+
+    public function isReturnOrExchange(): bool
+    {
+        return in_array($this->type, ['return', 'exchange'], true);
+    }
+
+    public function getTypeLabelAttribute(): string
+    {
+        return match ($this->type) {
+            'return' => 'Return',
+            'exchange' => 'Exchange',
+            default => 'Sale',
+        };
+    }
+
+    public function getReturnReasonLabelAttribute(): ?string
+    {
+        return self::RETURN_REASONS[$this->return_reason] ?? null;
     }
 
     /**

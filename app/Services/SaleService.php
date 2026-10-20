@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\Service;
 use App\Models\StoreSetting;
 use Exception;
@@ -134,6 +135,135 @@ class SaleService
         });
     }
 
+    /**
+     * Record a return or exchange as its own ledger entry.
+     *
+     * The returned item is a negative line (refunded), an exchanged item a positive
+     * one, so the entry's total is what the shop pays back (negative) or collects
+     * (positive), and revenue and profit adjust by exactly that amount.
+     *
+     * Only change-of-mind returns go back on the shelf; defective and warranty
+     * items aren't sellable, so stock is left alone for those.
+     */
+    public function createReturn(array $data, int $userId): Sale
+    {
+        return DB::transaction(function () use ($data, $userId) {
+            $type = $data['type'];
+            $quantity = (int) ($data['quantity'] ?? 1) ?: 1;
+            $exchangeId = $type === 'exchange' ? ($data['exchange_product_id'] ?? null) : null;
+
+            $products = Product::whereIn('id', array_filter([$data['product_id'], $exchangeId]))
+                ->lockForUpdate()->get()->keyBy('id');
+
+            $returned = $products->get($data['product_id']);
+            if (! $returned) {
+                throw new Exception('The returned item was not found.');
+            }
+
+            $exchanged = $exchangeId ? $products->get($exchangeId) : null;
+            if ($type === 'exchange' && ! $exchanged) {
+                throw new Exception('Choose the item the customer is taking in exchange.');
+            }
+
+            // Refund what was charged on the purchase date when that sale is on record
+            $paid = $this->pricePaid($returned, $data['purchase_date']);
+            $lines = [[
+                'product_id' => $returned->id,
+                'quantity' => -$quantity,
+                'unit_price' => $paid['price'],
+                'unit_cost' => $paid['cost'],
+                'subtotal' => -round($paid['price'] * $quantity, 2),
+                'commission' => 0,
+            ]];
+
+            if ($exchanged) {
+                $lines[] = [
+                    'product_id' => $exchanged->id,
+                    'quantity' => $quantity,
+                    'unit_price' => $exchanged->price,
+                    'unit_cost' => $exchanged->cost,
+                    'subtotal' => round($exchanged->price * $quantity, 2),
+                    'commission' => 0,
+                ];
+            }
+
+            $subtotal = round(array_sum(array_column($lines, 'subtotal')), 2);
+            $taxRate = self::taxRate();
+            $taxAmount = round($subtotal * $taxRate, 2);
+
+            $sale = Sale::create([
+                'order_number' => $this->generateOrderNumber($type === 'exchange' ? 'EXC' : 'RET'),
+                'type' => $type,
+                'customer_name' => $this->clean($data['customer_name'] ?? null),
+                'subtotal' => $subtotal,
+                'tax_rate' => $taxRate,
+                'tax_amount' => $taxAmount,
+                'total' => $subtotal + $taxAmount,
+                'status' => 'completed',
+                'return_reason' => $data['reason'],
+                'purchase_date' => $data['purchase_date'],
+                'created_by' => $userId,
+            ]);
+
+            foreach ($lines as $line) {
+                $sale->items()->create($line);
+            }
+
+            // Restock first so a change-of-mind swap for the same item nets out
+            if ($data['reason'] === 'change_of_mind') {
+                $this->moveStock($returned, $quantity, 'RETURN', $sale, $userId);
+            }
+
+            if ($exchanged) {
+                if ($exchanged->quantity < $quantity) {
+                    throw new Exception("Insufficient stock for {$exchanged->name}. Available: {$exchanged->quantity}");
+                }
+
+                $this->moveStock($exchanged, -$quantity, 'EXCHANGE', $sale, $userId);
+            }
+
+            return $sale;
+        });
+    }
+
+    /**
+     * Unit price and cost of a product on a completed sale from the purchase date,
+     * falling back to today's price when no such sale was recorded.
+     *
+     * @return array{price: float, cost: float}
+     */
+    private function pricePaid(Product $product, string $purchaseDate): array
+    {
+        $item = SaleItem::where('product_id', $product->id)
+            ->where('quantity', '>', 0)
+            ->whereHas('sale', fn ($q) => $q->orders()->where('status', 'completed')->whereDate('created_at', $purchaseDate))
+            ->latest('id')
+            ->first();
+
+        return [
+            'price' => (float) ($item->unit_price ?? $product->price),
+            'cost' => (float) ($item->unit_cost ?? $product->cost),
+        ];
+    }
+
+    private function moveStock(Product $product, int $change, string $type, Sale $sale, int $userId): void
+    {
+        $previous = $product->quantity;
+        $product->quantity += $change;
+        $product->save();
+
+        InventoryMovement::create([
+            'product_id' => $product->id,
+            'type' => $type,
+            'quantity' => $change,
+            'previous_quantity' => $previous,
+            'new_quantity' => $product->quantity,
+            'reference_type' => Sale::class,
+            'reference_id' => $sale->id,
+            'created_by' => $userId,
+        ]);
+    }
+
     private function clean(?string $value): ?string
     {
         $value = trim((string) $value);
@@ -141,8 +271,8 @@ class SaleService
         return $value === '' ? null : $value;
     }
 
-    private function generateOrderNumber(): string
+    private function generateOrderNumber(string $prefix = 'ORD'): string
     {
-        return 'ORD-'.date('Ymd').'-'.strtoupper(substr(uniqid(), -5));
+        return $prefix.'-'.date('Ymd').'-'.strtoupper(substr(uniqid(), -5));
     }
 }

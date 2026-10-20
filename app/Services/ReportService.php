@@ -31,7 +31,8 @@ class ReportService
         $saleIds = (clone $query)->pluck('id');
 
         $netRevenue = (float) (clone $query)->sum('total');
-        $totalOrders = $saleIds->count();
+        // Returns and exchanges adjust revenue but aren't orders of their own
+        $totalOrders = (clone $query)->orders()->count();
         $avgOrderValue = $totalOrders > 0 ? $netRevenue / $totalOrders : 0.0;
 
         // Profit uses the unit cost recorded at the time of sale, not today's product cost.

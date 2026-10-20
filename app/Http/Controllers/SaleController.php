@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreSaleRequest;
+use App\Http\Requests\StoreSaleReturnRequest;
 use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
@@ -65,6 +66,23 @@ class SaleController extends Controller
         }
     }
 
+    public function createReturn()
+    {
+        return view('sales.return', ['reasons' => Sale::RETURN_REASONS]);
+    }
+
+    public function storeReturn(StoreSaleReturnRequest $request, SaleService $saleService)
+    {
+        try {
+            $sale = $saleService->createReturn($request->validated(), $request->user()->id);
+
+            return redirect()->route('sales.show', $sale)
+                ->with('success', $sale->type_label.' recorded.');
+        } catch (Exception $e) {
+            return back()->withInput()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
     public function show(Sale $sale)
     {
         $sale->load(['creator', 'items.product', 'items.service', 'items.employee']);
@@ -94,7 +112,7 @@ class SaleController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
 
             fputcsv($out, [
-                'Order number', 'Date', 'Time', 'Customer', 'Phone', 'Status',
+                'Order number', 'Type', 'Reason', 'Date', 'Time', 'Customer', 'Phone', 'Status',
                 'Parts', 'Services', "Subtotal ({$currency})", 'Tax rate', "Tax ({$currency})",
                 "Total ({$currency})", 'Commission paid', 'Recorded by',
             ]);
@@ -102,6 +120,8 @@ class SaleController extends Controller
             foreach ($sales as $sale) {
                 fputcsv($out, [
                     $sale->order_number,
+                    $sale->type_label,
+                    $sale->return_reason_label,
                     $sale->created_at->format('Y-m-d'),
                     $sale->created_at->format('H:i'),
                     $sale->customer_name ?? 'Walk-in',

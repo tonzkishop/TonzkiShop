@@ -32,6 +32,8 @@ Route::middleware('auth')->group(function () {
 
     // Sales (export is registered before the resource so "export" isn't read as a sale ID)
     Route::get('/sales/export', [SaleController::class, 'export'])->name('sales.export');
+    Route::get('/sales/returns/create', [SaleController::class, 'createReturn'])->name('sales.returns.create');
+    Route::post('/sales/returns', [SaleController::class, 'storeReturn'])->name('sales.returns.store');
     Route::resource('sales', SaleController::class)->except(['edit', 'update', 'destroy']);
 
     // Services (labor) offered by the shop

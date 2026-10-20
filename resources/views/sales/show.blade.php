@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-page-header :title="'Order '.$sale->order_number" :subtitle="'Placed '.$sale->created_at->format('F j, Y \a\t g:i A')" :back="route('sales.index')" back-label="Sales">
+    <x-page-header :title="($sale->isReturnOrExchange() ? $sale->type_label : 'Order').' '.$sale->order_number" :subtitle="'Placed '.$sale->created_at->format('F j, Y \a\t g:i A')" :back="route('sales.index')" back-label="Sales">
         <x-button variant="secondary" onclick="window.print()" data-print-hide>
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
             Print receipt
@@ -49,7 +49,12 @@
                                         <div class="min-w-0">
                                             @if ($item->product)
                                                 <a href="{{ route('inventory.show', $item->product) }}" class="font-medium t-text-heading hover:text-[var(--color-accent)]">{{ $item->product->name }}</a>
-                                                <div class="text-xs t-text-muted font-mono">{{ $item->product->sku }}</div>
+                                                <div class="text-xs t-text-muted">
+                                                    <span class="font-mono">{{ $item->product->sku }}</span>
+                                                    @if ($sale->isReturnOrExchange())
+                                                        · {{ $item->quantity < 0 ? 'Returned' : 'Given in exchange' }}
+                                                    @endif
+                                                </div>
                                             @elseif ($item->isService())
                                                 <span class="font-medium t-text-heading">{{ $item->name }}</span>
                                                 <div class="text-xs t-text-muted">
@@ -82,7 +87,17 @@
                         <dd class="tabular-nums t-text-heading">@money($sale->tax_amount)</dd>
                     </div>
                     <div class="flex justify-between gap-6 pt-3 mt-1 border-t t-border">
-                        <dt class="font-semibold t-text-heading">Total</dt>
+                        <dt class="font-semibold t-text-heading">
+                            @if (! $sale->isReturnOrExchange())
+                                Total
+                            @elseif ($sale->total < 0)
+                                Refunded to customer
+                            @elseif ($sale->total > 0)
+                                Paid by customer
+                            @else
+                                Balance
+                            @endif
+                        </dt>
                         <dd class="text-lg font-semibold tabular-nums t-text-heading">@money($sale->total)</dd>
                     </div>
                 </dl>
@@ -113,6 +128,20 @@
                         <dt class="t-text-muted">Status</dt>
                         <dd><x-status-badge :status="$sale->status" /></dd>
                     </div>
+                    @if ($sale->isReturnOrExchange())
+                        <div class="flex justify-between gap-4">
+                            <dt class="t-text-muted">Type</dt>
+                            <dd class="t-text-heading">{{ $sale->type_label }}</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="t-text-muted">Reason</dt>
+                            <dd class="t-text-heading">{{ $sale->return_reason_label }}</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="t-text-muted">Purchased</dt>
+                            <dd class="t-text-heading">{{ $sale->purchase_date?->format('M j, Y') }}</dd>
+                        </div>
+                    @endif
                     @php $commission = $sale->items->sum('commission'); @endphp
                     @if ($commission > 0)
                         <div class="flex justify-between gap-4" data-print-hide>
@@ -122,7 +151,7 @@
                     @endif
                     <div class="flex justify-between gap-4">
                         <dt class="t-text-muted">Items</dt>
-                        <dd class="t-text-heading tabular-nums">{{ $sale->items->sum('quantity') }}</dd>
+                        <dd class="t-text-heading tabular-nums">{{ $sale->items->sum(fn ($item) => abs($item->quantity)) }}</dd>
                     </div>
                     <div class="flex justify-between gap-4">
                         <dt class="t-text-muted">Recorded by</dt>

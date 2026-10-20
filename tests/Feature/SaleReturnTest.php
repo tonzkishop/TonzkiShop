@@ -1,0 +1,125 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\InventoryMovement;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Models\StoreSetting;
+use App\Models\User;
+use App\Services\ReportService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SaleReturnTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_return_page_renders(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('sales.returns.create'))
+            ->assertOk()
+            ->assertSee("Alpine.data('saleReturn'", false)
+            ->assertSee('Change of mind');
+    }
+
+    public function test_a_return_refunds_the_price_paid_and_lowers_revenue(): void
+    {
+        $user = User::factory()->create();
+        StoreSetting::getSettings()->update(['tax_rate' => 0]);
+        $product = Product::factory()->create(['price' => 100, 'cost' => 60, 'quantity' => 5]);
+
+        $this->actingAs($user)->post(route('sales.store'), [
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ]);
+        $product->update(['price' => 150]); // price went up since the purchase
+
+        $this->actingAs($user)->post(route('sales.returns.store'), [
+            'type' => 'return',
+            'customer_name' => 'Ana',
+            'purchase_date' => now()->toDateString(),
+            'product_id' => $product->id,
+            'reason' => 'change_of_mind',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $return = Sale::where('type', 'return')->firstOrFail();
+        $this->assertStringStartsWith('RET-', $return->order_number);
+        $this->assertEqualsWithDelta(-100.0, (float) $return->total, 0.001, 'refunds what was paid, quantity defaults to 1');
+        $this->assertSame('change_of_mind', $return->return_reason);
+        $this->assertSame(4, $product->fresh()->quantity, 'change of mind goes back on the shelf');
+
+        $report = app(ReportService::class)->salesReport();
+        $this->assertEqualsWithDelta(100.0, $report['net_revenue'], 0.001);
+        $this->assertEqualsWithDelta(40.0, $report['gross_profit'], 0.001);
+        $this->assertSame(1, $report['total_orders'], 'a return is not a new order');
+
+        $this->actingAs($user)->get(route('sales.show', $return))
+            ->assertOk()
+            ->assertSee('Refunded to customer')
+            ->assertSee('Change of mind');
+    }
+
+    public function test_defective_returns_are_not_restocked(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::factory()->create(['quantity' => 5]);
+
+        $this->actingAs($user)->post(route('sales.returns.store'), [
+            'type' => 'return',
+            'purchase_date' => now()->subWeek()->toDateString(),
+            'product_id' => $product->id,
+            'quantity' => 2,
+            'reason' => 'defect',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(5, $product->fresh()->quantity);
+        $this->assertSame(0, InventoryMovement::count());
+    }
+
+    public function test_an_exchange_charges_the_difference_and_moves_stock(): void
+    {
+        $user = User::factory()->create();
+        StoreSetting::getSettings()->update(['tax_rate' => 0.12]);
+        $old = Product::factory()->create(['price' => 100, 'quantity' => 0]);
+        $new = Product::factory()->create(['price' => 150, 'quantity' => 3]);
+
+        $this->actingAs($user)->post(route('sales.returns.store'), [
+            'type' => 'exchange',
+            'purchase_date' => now()->subDay()->toDateString(),
+            'product_id' => $old->id,
+            'exchange_product_id' => $new->id,
+            'quantity' => 2,
+            'reason' => 'warranty',
+        ])->assertSessionHasNoErrors();
+
+        $exchange = Sale::where('type', 'exchange')->firstOrFail();
+        $this->assertEqualsWithDelta(100.0, (float) $exchange->subtotal, 0.001, '2×150 − 2×100');
+        $this->assertEqualsWithDelta(112.0, (float) $exchange->total, 0.001);
+        $this->assertSame(1, $new->fresh()->quantity);
+        $this->assertSame(0, $old->fresh()->quantity, 'warranty item not restocked');
+    }
+
+    public function test_an_exchange_needs_a_replacement_in_stock(): void
+    {
+        $user = User::factory()->create();
+        $old = Product::factory()->create(['quantity' => 0]);
+        $new = Product::factory()->create(['quantity' => 0]);
+
+        $this->actingAs($user)->post(route('sales.returns.store'), [
+            'type' => 'exchange',
+            'purchase_date' => now()->toDateString(),
+            'product_id' => $old->id,
+            'reason' => 'defect',
+        ])->assertSessionHasErrors('exchange_product_id');
+
+        $this->actingAs($user)->post(route('sales.returns.store'), [
+            'type' => 'exchange',
+            'purchase_date' => now()->toDateString(),
+            'product_id' => $old->id,
+            'exchange_product_id' => $new->id,
+            'reason' => 'defect',
+        ])->assertSessionHasErrors('error');
+
+        $this->assertSame(0, Sale::count(), 'nothing is recorded when it fails');
+    }
+}
