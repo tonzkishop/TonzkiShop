@@ -266,6 +266,18 @@ document.addEventListener('submit', (e) => {
     swapTo(url.toString());
 }, true);
 
+// Dropdowns whose option values are URLs (e.g. quick date ranges): go there on change
+document.addEventListener('change', (e) => {
+    const select = e.target;
+    if (!select.matches('select[data-navigate]') || !select.value) return;
+    if (select.hasAttribute('data-in-place')) {
+        swapTo(select.value);
+    } else {
+        startProgress();
+        window.location.href = select.value;
+    }
+});
+
 // Back/forward through in-place filters
 window.addEventListener('popstate', () => {
     if (swappedHistory) swapTo(window.location.href, { push: false });

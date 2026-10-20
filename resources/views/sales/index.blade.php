@@ -30,12 +30,12 @@
 
     <x-card :flush="true">
         <!-- Toolbar: search + date range (one form, so both apply together) -->
-        <form action="{{ route('sales.index') }}" method="GET" class="flex flex-col lg:flex-row lg:items-end gap-3 px-4 sm:px-6 py-4 border-b t-border">
+        <form action="{{ route('sales.index') }}" method="GET" class="flex flex-col lg:flex-row lg:flex-wrap lg:items-end gap-3 px-4 sm:px-6 py-4 border-b t-border">
             @if (request('status'))
                 <input type="hidden" name="status" value="{{ request('status') }}">
             @endif
 
-            <div class="relative flex-1 lg:max-w-sm" role="search">
+            <div class="relative flex-1 lg:min-w-56 lg:max-w-sm" role="search">
                 <label for="sales_search" class="t-field-label">Search</label>
                 <div class="relative">
                     <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center t-text-muted">
@@ -56,13 +56,16 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <x-date-presets :from="request('from')" :to="request('to')"
+                    :url="fn ($from, $to) => route('sales.index', array_filter(['status' => request('status'), 'search' => request('search'), 'from' => $from, 'to' => $to]))" />
                 <x-button type="submit" variant="secondary">Apply</x-button>
                 @if ($hasFilters)
                     <a href="{{ route('sales.index', array_filter(['status' => request('status')])) }}" class="text-sm font-medium t-link px-2">Clear</a>
                 @endif
             </div>
         </form>
+
 
         @if ($sales->isEmpty())
             @if ($hasFilters || request('status'))

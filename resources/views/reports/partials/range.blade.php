@@ -3,12 +3,6 @@
     Expects $tab, $start_date, $end_date.
 --}}
 @php
-    $presets = [
-        'This month' => [now()->startOfMonth(), now()->endOfMonth()],
-        'Last month' => [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()],
-        'Last 30 days' => [now()->subDays(29), now()],
-        'This year' => [now()->startOfYear(), now()->endOfYear()],
-    ];
     $hasRange = $start_date || $end_date;
 @endphp
 
@@ -31,7 +25,9 @@
                        onclick="this.showPicker && this.showPicker()">
             </div>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap sm:flex-nowrap gap-2 shrink-0">
+            <x-date-presets :in-place="true" :from="$start_date" :to="$end_date"
+                :url="fn ($from, $to) => route('reports.index', array_filter(['tab' => $tab, 'start_date' => $from, 'end_date' => $to, 'group' => request('group')]))" />
             <x-button type="submit">Apply</x-button>
             @if ($hasRange)
                 <x-button variant="secondary" :href="route('reports.index', array_filter(['tab' => $tab, 'group' => request('group')]))" data-in-place>All time</x-button>
@@ -47,12 +43,4 @@
         </p>
     </div>
 
-    <div class="flex flex-wrap gap-2 mt-3" aria-label="Quick ranges">
-        @foreach ($presets as $label => [$from, $to])
-            @php $active = $start_date === $from->format('Y-m-d') && $end_date === $to->format('Y-m-d'); @endphp
-            <a href="{{ route('reports.index', array_filter(['tab' => $tab, 'start_date' => $from->format('Y-m-d'), 'end_date' => $to->format('Y-m-d'), 'group' => request('group')])) }}" data-in-place
-               class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors {{ $active ? 'border-transparent t-tone-accent' : 't-border t-text-secondary hover:bg-[var(--color-bg-hover)]' }}"
-               @if ($active) aria-current="true" @endif>{{ $label }}</a>
-        @endforeach
-    </div>
 </form>
