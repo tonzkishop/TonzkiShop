@@ -17,20 +17,25 @@
                 </span>
                 <label for="employee_search" class="sr-only">Search employees</label>
                 <input id="employee_search" type="search" name="search" value="{{ request('search') }}" placeholder="Name, position, or phone…" class="t-input t-control t-control-icon">
-            </form>
-            <div class="flex items-center gap-3 text-sm t-text-muted">
-                @if (request('search'))
-                    <a href="{{ route('employees.index') }}" class="font-medium t-link">Clear search</a>
+                @if ($status === 'inactive')
+                    <input type="hidden" name="status" value="inactive">
                 @endif
-                <span>{{ number_format($employees->total()) }} active</span>
+            </form>
+            <div class="flex flex-wrap items-center gap-3 text-sm t-text-muted">
+                @if (request('search'))
+                    <a href="{{ route('employees.index', array_filter(['status' => $status === 'inactive' ? 'inactive' : null])) }}" class="font-medium t-link">Clear search</a>
+                @endif
+                <x-status-switch route="employees.index" :status="$status" :counts="$counts" label="Employee status" />
             </div>
         </div>
 
         @if ($employees->isEmpty())
             @if (request('search'))
                 <x-empty-state title="No employees match" description="Try a different name, position, or phone number.">
-                    <x-button variant="secondary" size="sm" :href="route('employees.index')">Clear search</x-button>
+                    <x-button variant="secondary" size="sm" :href="route('employees.index', array_filter(['status' => $status === 'inactive' ? 'inactive' : null]))">Clear search</x-button>
                 </x-empty-state>
+            @elseif ($status === 'inactive')
+                <x-empty-state title="No inactive employees" description="Employees you deactivate show up here, so you can bring them back later." />
             @else
                 <x-empty-state title="No employees yet" description="Add your mechanics and staff to assign jobs and track pay.">
                     <x-button size="sm" :href="route('employees.create')">Add employee</x-button>
@@ -77,11 +82,19 @@
                                 <td data-label="Actions" class="text-right">
                                     <div class="flex items-center justify-end gap-1">
                                         <x-button variant="ghost" size="sm" :href="route('employees.edit', $employee)">Edit<span class="sr-only"> {{ $employee->name }}</span></x-button>
-                                        <form action="{{ route('employees.destroy', $employee) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($employee->name) }}? Their past jobs are kept.');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <x-button type="submit" variant="ghost" size="sm" class="hover:text-[var(--color-danger)]!">Deactivate<span class="sr-only"> {{ $employee->name }}</span></x-button>
-                                        </form>
+                                        @if ($employee->is_active)
+                                            <form action="{{ route('employees.destroy', $employee) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($employee->name) }}? Their past jobs are kept.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <x-button type="submit" variant="ghost" size="sm" class="hover:text-[var(--color-danger)]!">Deactivate<span class="sr-only"> {{ $employee->name }}</span></x-button>
+                                            </form>
+                                        @else
+                                            <form action="{{ route('employees.reactivate', $employee) }}" method="POST">
+                                                @csrf
+                                                @method('PATCH')
+                                                <x-button type="submit" variant="ghost" size="sm" class="hover:text-[var(--color-success)]!">Reactivate<span class="sr-only"> {{ $employee->name }}</span></x-button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

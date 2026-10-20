@@ -12,7 +12,14 @@ class EmployeeController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Employee::where('is_active', true);
+        $status = $request->query('status') === 'inactive' ? 'inactive' : 'active';
+
+        $counts = [
+            'active' => Employee::where('is_active', true)->count(),
+            'inactive' => Employee::where('is_active', false)->count(),
+        ];
+
+        $query = Employee::where('is_active', $status === 'active');
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -24,7 +31,7 @@ class EmployeeController extends Controller
 
         $employees = $query->orderBy('name')->paginate(12)->withQueryString();
 
-        return view('employees.index', compact('employees'));
+        return view('employees.index', compact('employees', 'status', 'counts'));
     }
 
     public function create()
@@ -76,6 +83,14 @@ class EmployeeController extends Controller
 
         return redirect()->route('employees.index')
             ->with('success', "{$employee->name} was deactivated.");
+    }
+
+    public function reactivate(Employee $employee)
+    {
+        $employee->update(['is_active' => true]);
+
+        return redirect()->route('employees.show', $employee)
+            ->with('success', "{$employee->name} is active again.");
     }
 
     public function payroll(Request $request, PayrollService $payroll)

@@ -9,7 +9,14 @@ class SupplierController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Supplier::where('is_active', true);
+        $status = $request->query('status') === 'inactive' ? 'inactive' : 'active';
+
+        $counts = [
+            'active' => Supplier::where('is_active', true)->count(),
+            'inactive' => Supplier::where('is_active', false)->count(),
+        ];
+
+        $query = Supplier::where('is_active', $status === 'active');
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -22,7 +29,7 @@ class SupplierController extends Controller
         $suppliers = $query->withCount(['products' => fn ($q) => $q->where('is_active', true)])
             ->orderBy('name')->paginate(10)->withQueryString();
 
-        return view('suppliers.index', compact('suppliers'));
+        return view('suppliers.index', compact('suppliers', 'status', 'counts'));
     }
 
     public function create()
@@ -52,10 +59,6 @@ class SupplierController extends Controller
 
     public function show(Supplier $supplier)
     {
-        if (! $supplier->is_active) {
-            abort(404);
-        }
-
         $products = $supplier->products()
             ->with('category')
             ->where('is_active', true)
@@ -72,19 +75,11 @@ class SupplierController extends Controller
 
     public function edit(Supplier $supplier)
     {
-        if (! $supplier->is_active) {
-            abort(404);
-        }
-
         return view('suppliers.edit', compact('supplier'));
     }
 
     public function update(Request $request, Supplier $supplier)
     {
-        if (! $supplier->is_active) {
-            abort(404);
-        }
-
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
@@ -109,5 +104,13 @@ class SupplierController extends Controller
 
         return redirect()->route('suppliers.index')
             ->with('success', 'Supplier deactivated successfully.');
+    }
+
+    public function reactivate(Supplier $supplier)
+    {
+        $supplier->update(['is_active' => true]);
+
+        return redirect()->route('suppliers.show', $supplier)
+            ->with('success', "{$supplier->name} is active again.");
     }
 }

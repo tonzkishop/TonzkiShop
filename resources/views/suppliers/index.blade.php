@@ -15,20 +15,25 @@
                 </span>
                 <label for="supplier_search" class="sr-only">Search suppliers</label>
                 <input id="supplier_search" type="search" name="search" value="{{ request('search') }}" placeholder="Name, email, or contact person…" class="t-input t-control t-control-icon">
-            </form>
-            <div class="flex items-center gap-3 text-sm t-text-muted">
-                @if (request('search'))
-                    <a href="{{ route('suppliers.index') }}" class="font-medium t-link">Clear search</a>
+                @if ($status === 'inactive')
+                    <input type="hidden" name="status" value="inactive">
                 @endif
-                <span>{{ number_format($suppliers->total()) }} {{ Str::plural('supplier', $suppliers->total()) }}</span>
+            </form>
+            <div class="flex flex-wrap items-center gap-3 text-sm t-text-muted">
+                @if (request('search'))
+                    <a href="{{ route('suppliers.index', array_filter(['status' => $status === 'inactive' ? 'inactive' : null])) }}" class="font-medium t-link">Clear search</a>
+                @endif
+                <x-status-switch route="suppliers.index" :status="$status" :counts="$counts" label="Supplier status" />
             </div>
         </div>
 
         @if ($suppliers->isEmpty())
             @if (request('search'))
                 <x-empty-state title="No suppliers match" description="Try a different name, email, or contact person.">
-                    <x-button variant="secondary" size="sm" :href="route('suppliers.index')">Clear search</x-button>
+                    <x-button variant="secondary" size="sm" :href="route('suppliers.index', array_filter(['status' => $status === 'inactive' ? 'inactive' : null]))">Clear search</x-button>
                 </x-empty-state>
+            @elseif ($status === 'inactive')
+                <x-empty-state title="No inactive suppliers" description="Suppliers you deactivate show up here, so you can bring them back later." />
             @else
                 <x-empty-state title="No suppliers yet" description="Keep supplier contacts handy for when stock runs low.">
                     <x-button size="sm" :href="route('suppliers.create')">Add supplier</x-button>
@@ -70,11 +75,19 @@
                                 <td data-label="Actions" class="text-right">
                                     <div class="flex items-center justify-end gap-1">
                                         <x-button variant="ghost" size="sm" :href="route('suppliers.edit', $supplier)">Edit<span class="sr-only"> {{ $supplier->name }}</span></x-button>
-                                        <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($supplier->name) }}? They will be hidden from the list.');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <x-button type="submit" variant="ghost" size="sm" class="hover:text-[var(--color-danger)]!">Deactivate<span class="sr-only"> {{ $supplier->name }}</span></x-button>
-                                        </form>
+                                        @if ($supplier->is_active)
+                                            <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($supplier->name) }}? They will move to the Inactive list.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <x-button type="submit" variant="ghost" size="sm" class="hover:text-[var(--color-danger)]!">Deactivate<span class="sr-only"> {{ $supplier->name }}</span></x-button>
+                                            </form>
+                                        @else
+                                            <form action="{{ route('suppliers.reactivate', $supplier) }}" method="POST">
+                                                @csrf
+                                                @method('PATCH')
+                                                <x-button type="submit" variant="ghost" size="sm" class="hover:text-[var(--color-success)]!">Reactivate<span class="sr-only"> {{ $supplier->name }}</span></x-button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

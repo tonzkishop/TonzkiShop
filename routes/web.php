@@ -37,11 +37,13 @@ Route::middleware('auth')->group(function () {
     // Services (labor) offered by the shop
     Route::resource('services', ServiceController::class)->except(['show']);
 
-    // Suppliers
+    // Suppliers (destroy deactivates; reactivate brings one back)
+    Route::patch('/suppliers/{supplier}/reactivate', [SupplierController::class, 'reactivate'])->name('suppliers.reactivate');
     Route::resource('suppliers', SupplierController::class);
 
     // Employees and their pay (payroll before the resource, same reason as sales export)
     Route::get('/employees/payroll', [EmployeeController::class, 'payroll'])->name('employees.payroll');
+    Route::patch('/employees/{employee}/reactivate', [EmployeeController::class, 'reactivate'])->name('employees.reactivate');
     Route::resource('employees', EmployeeController::class);
 
     // Reports

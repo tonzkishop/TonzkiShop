@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-page-header :title="$supplier->name" :subtitle="'Supplier since '.$supplier->created_at->format('F Y')" :back="route('suppliers.index')" back-label="Suppliers">
+    <x-page-header :title="$supplier->name" :subtitle="'Supplier since '.$supplier->created_at->format('F Y')" :back="route('suppliers.index', $supplier->is_active ? [] : ['status' => 'inactive'])" back-label="Suppliers">
         <x-button variant="secondary" :href="route('suppliers.edit', $supplier)">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
             Edit
@@ -11,6 +11,10 @@
             </x-button>
         @endif
     </x-page-header>
+
+    @unless ($supplier->is_active)
+        <x-inactive-notice :action="route('suppliers.reactivate', $supplier)" description="This supplier is hidden from the supplier list and product forms." />
+    @endunless
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         <x-card class="lg:col-span-2" title="Supplier details">
@@ -77,15 +81,17 @@
                 </dl>
             </x-card>
 
-            <x-card>
-                <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($supplier->name) }}? They will be hidden from the list.');">
-                    @csrf
-                    @method('DELETE')
-                    <div class="text-sm font-medium t-text-heading">Deactivate supplier</div>
-                    <p class="mt-1 text-sm t-text-muted">Hides them from the supplier list. Their details are kept.</p>
-                    <x-button type="submit" variant="secondary" size="sm" class="mt-3 hover:text-[var(--color-danger)]!">Deactivate</x-button>
-                </form>
-            </x-card>
+            @if ($supplier->is_active)
+                <x-card>
+                    <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($supplier->name) }}? They will move to the Inactive list.');">
+                        @csrf
+                        @method('DELETE')
+                        <div class="text-sm font-medium t-text-heading">Deactivate supplier</div>
+                        <p class="mt-1 text-sm t-text-muted">Moves them to the Inactive list. Their details are kept.</p>
+                        <x-button type="submit" variant="secondary" size="sm" class="mt-3 hover:text-[var(--color-danger)]!">Deactivate</x-button>
+                    </form>
+                </x-card>
+            @endif
         </div>
     </div>
 
