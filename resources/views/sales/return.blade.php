@@ -21,7 +21,9 @@
                                 <input id="customer_name" type="text" name="customer_name" value="{{ old('customer_name') }}" maxlength="255" placeholder="e.g. Juan Dela Cruz" class="t-input t-control" autocomplete="off">
                             </x-field>
                             <x-field label="Purchase date" for="purchase_date" :required="true">
-                                <input id="purchase_date" type="date" name="purchase_date" value="{{ old('purchase_date') }}" max="{{ now()->toDateString() }}" class="t-input t-control" required>
+                                <input id="purchase_date" type="date" name="purchase_date" x-model="purchaseDate" :min="listedOn" max="{{ now()->toDateString() }}" class="t-input t-control" required>
+                                <p x-show="listedOn && ! dateTooEarly" style="display: none;" class="t-field-hint" x-text="'Earliest: ' + formatDate(listedOn) + ', when ' + returned.selected?.name + ' was added.'"></p>
+                                <p x-show="dateTooEarly" style="display: none;" class="mt-1.5 text-sm t-danger" role="alert" x-text="returned.selected?.name + ' was only added on ' + formatDate(listedOn) + '. Pick that date or later.'"></p>
                             </x-field>
                         </div>
                     </x-card>
@@ -136,7 +138,8 @@
                 },
 
                 choose(product) {
-                    this.selected = { id: product.id, name: product.name, sku: product.sku, price: Number(product.price), quantity: product.quantity };
+                    // The day the product was added (UTC, the same day the server checks against)
+                    this.selected = { id: product.id, name: product.name, sku: product.sku, price: Number(product.price), quantity: product.quantity, listedOn: (product.created_at || '').slice(0, 10) };
                     this.query = '';
                     this.results = [];
                     this.noResults = false;
@@ -147,6 +150,7 @@
                 type: @js(old('type', request('type') === 'exchange' ? 'exchange' : 'return')),
                 reason: @js(old('reason', '')),
                 quantity: @js(old('quantity') ? (int) old('quantity') : null),
+                purchaseDate: @js(old('purchase_date', '')),
                 taxRate: @js($taxRate),
                 submitting: false,
                 returned: picker(),
@@ -182,8 +186,22 @@
                     return this.exchangedTotal - this.returnedTotal + this.tax;
                 },
 
+                // Can't have been bought before the shop started carrying it
+                get listedOn() {
+                    return this.returned.selected?.listedOn || '';
+                },
+
+                get dateTooEarly() {
+                    return Boolean(this.purchaseDate && this.listedOn && this.purchaseDate < this.listedOn);
+                },
+
+                formatDate(value) {
+                    const [y, m, d] = value.split('-').map(Number);
+                    return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+                },
+
                 get ready() {
-                    return this.returned.selected && this.reason && (this.type === 'return' || this.exchanged.selected);
+                    return this.returned.selected && this.reason && ! this.dateTooEarly && (this.type === 'return' || this.exchanged.selected);
                 },
             }));
         });

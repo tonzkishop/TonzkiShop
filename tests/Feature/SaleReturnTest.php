@@ -62,7 +62,7 @@ class SaleReturnTest extends TestCase
     public function test_defective_returns_are_not_restocked(): void
     {
         $user = User::factory()->create();
-        $product = Product::factory()->create(['quantity' => 5]);
+        $product = Product::factory()->create(['quantity' => 5, 'created_at' => now()->subMonth()]);
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
             'type' => 'return',
@@ -80,7 +80,7 @@ class SaleReturnTest extends TestCase
     {
         $user = User::factory()->create();
         StoreSetting::getSettings()->update(['tax_rate' => 0.12]);
-        $old = Product::factory()->create(['price' => 100, 'quantity' => 0]);
+        $old = Product::factory()->create(['price' => 100, 'quantity' => 0, 'created_at' => now()->subMonth()]);
         $new = Product::factory()->create(['price' => 150, 'quantity' => 3]);
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
@@ -121,5 +121,44 @@ class SaleReturnTest extends TestCase
         ])->assertSessionHasErrors('error');
 
         $this->assertSame(0, Sale::count(), 'nothing is recorded when it fails');
+    }
+
+    public function test_purchase_date_cannot_be_before_the_product_was_added(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::factory()->create(['name' => 'Brake pad', 'created_at' => '2026-10-13 09:00:00']);
+        $return = fn (string $date) => $this->actingAs($user)->post(route('sales.returns.store'), [
+            'type' => 'return',
+            'purchase_date' => $date,
+            'product_id' => $product->id,
+            'reason' => 'defect',
+        ]);
+
+        $return('2026-10-12')->assertSessionHasErrors(['purchase_date' => 'Brake pad was only added on October 13, 2026, so it can’t have been bought before then.']);
+        $this->assertSame(0, Sale::count());
+
+        $return('2026-10-13')->assertSessionHasNoErrors();
+        $this->assertSame(1, Sale::count(), 'the day it was added is allowed');
+    }
+
+    public function test_purchase_date_must_be_a_real_calendar_date(): void
+    {
+        $product = Product::factory()->create(['created_at' => now()->subYear()]);
+
+        $this->actingAs(User::factory()->create())->post(route('sales.returns.store'), [
+            'type' => 'return',
+            'purchase_date' => 'last tuesday',
+            'product_id' => $product->id,
+            'reason' => 'defect',
+        ])->assertSessionHasErrors('purchase_date');
+    }
+
+    public function test_part_search_gives_the_form_the_date_each_product_was_added(): void
+    {
+        Product::factory()->create(['name' => 'Brake pad', 'created_at' => '2026-10-13 09:00:00']);
+
+        $this->actingAs(User::factory()->create())->getJson(route('api.products.search', ['q' => 'Brake']))
+            ->assertOk()
+            ->assertJsonPath('0.created_at', fn ($value) => str_starts_with($value, '2026-10-13'));
     }
 }
