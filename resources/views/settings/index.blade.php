@@ -81,22 +81,22 @@
             </x-card>
         </section>
 
+        <!-- Appearance (previews instantly, saved with the rest of the form) -->
+        <section class="{{ $section }}" aria-labelledby="appearance-heading">
+            <div>
+                <h2 id="appearance-heading" class="font-semibold t-text-heading">Appearance</h2>
+                <p class="mt-1 text-sm t-text-muted">Your own display mode and accent color. Saved to your account when you save settings.</p>
+            </div>
+            <x-card class="lg:col-span-2">
+                <x-appearance-picker :instant="false" />
+            </x-card>
+        </section>
+
         <!-- Save bar -->
-        <div class="py-4 mt-2 border-t t-border flex items-center justify-end gap-3">
+        <div class="py-4 mt-2 flex items-center justify-end gap-3">
             <span x-show="dirty" style="display: none;" class="mr-auto text-sm t-text-muted">You have unsaved changes</span>
             <x-button variant="secondary" :href="route('settings.index')" x-show="dirty" style="display: none;">Discard</x-button>
             <x-button type="submit">Save settings</x-button>
         </div>
     </form>
-
-    <!-- Appearance (saves instantly, so it lives outside the form) -->
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-8 py-6 sm:py-8" aria-labelledby="appearance-heading">
-        <div>
-            <h2 id="appearance-heading" class="font-semibold t-text-heading">Appearance</h2>
-            <p class="mt-1 text-sm t-text-muted">Your own display mode and accent color. Saved to your account automatically.</p>
-        </div>
-        <x-card class="lg:col-span-2">
-            <x-appearance-picker />
-        </x-card>
-    </section>
 </x-app-layout>

@@ -51,18 +51,19 @@ Alpine.data('themeManager', () => ({
         }));
     },
 
-    setTheme(newTheme) {
+    // save = false only previews; a form saves it instead (the Settings page)
+    setTheme(newTheme, save = true) {
         if (!THEMES.includes(newTheme)) return;
         this.theme = newTheme;
         this.apply();
-        this.persist({ theme: newTheme });
+        if (save) this.persist({ theme: newTheme });
     },
 
-    setAccent(newAccent) {
+    setAccent(newAccent, save = true) {
         if (!ACCENTS.some(a => a.id === newAccent)) return;
         this.accent = newAccent;
         this.apply();
-        this.persist({ accent: newAccent });
+        if (save) this.persist({ accent: newAccent });
     },
 
     // Cycle through the three explicit modes (used by the guest layout toggle)

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\StoreSetting;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 
 class SettingController extends Controller
 {
@@ -26,7 +29,13 @@ class SettingController extends Controller
             'low_stock_alerts' => 'boolean',
             'weekly_sales_summary' => 'boolean',
             'auto_archive_orders' => 'boolean',
+            // Appearance is per user, saved alongside the store settings
+            'theme' => ['sometimes', 'string', Rule::in(User::THEMES)],
+            'accent' => ['sometimes', 'string', Rule::in(User::ACCENTS)],
         ]);
+
+        $request->user()->fill(Arr::only($validated, ['theme', 'accent']))->save();
+        $validated = Arr::except($validated, ['theme', 'accent']);
 
         $validated['tax_rate'] = round($validated['tax_rate'] / 100, 4);
 
