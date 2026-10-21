@@ -82,8 +82,7 @@
         </section>
 
         <!-- Save bar -->
-        <div class="sticky bottom-0 z-10 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-4 mt-2 border-t t-border flex items-center justify-end gap-3"
-             style="background-color: color-mix(in srgb, var(--color-bg-body) 88%, transparent); backdrop-filter: blur(6px);">
+        <div class="py-4 mt-2 border-t t-border flex items-center justify-end gap-3">
             <span x-show="dirty" style="display: none;" class="mr-auto text-sm t-text-muted">You have unsaved changes</span>
             <x-button variant="secondary" :href="route('settings.index')" x-show="dirty" style="display: none;">Discard</x-button>
             <x-button type="submit">Save settings</x-button>
