@@ -80,8 +80,7 @@
             </svg>
         </button>
 
-        <!-- Notifications: alerts come from NotificationService; which ones were seen is remembered per user in this browser -->
-        @php $shownNotifications = $notifications->take(\App\Services\NotificationService::LIMIT); @endphp
+        <!-- Notifications: alerts come from NotificationService; which ones were seen or deleted is remembered per user in this browser -->
         <div class="relative" x-data="notificationBell(@js($notifications->pluck('key')), @js(Auth::id()))" @keydown.escape.window="open = false">
             <button type="button" @click="toggle()" class="relative p-1 rounded-lg t-text-muted hover:text-[var(--color-text-primary)] transition-colors" :aria-expanded="open" aria-haspopup="true">
                 <span class="sr-only" x-text="unreadCount ? unreadCount + ' unread notifications' : 'Notifications'">Notifications</span>
@@ -97,49 +96,51 @@
                  class="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96 t-dropdown rounded-xl border z-50 theme-panel-enter overflow-hidden" role="dialog" aria-label="Notifications">
                 <div class="flex items-center justify-between gap-3 px-4 py-3 border-b t-border">
                     <div class="font-semibold t-text-heading">Notifications</div>
-                    <button type="button" x-show="unreadCount > 0" @click="markAllRead()" class="text-sm font-medium t-link">Mark all as read</button>
+                    <div class="flex items-center gap-3 text-sm">
+                        <button type="button" x-show="unreadCount > 0" @click="markAllRead()" class="font-medium t-link">Mark all as read</button>
+                        {{-- Only clears alerts already seen; unread ones stay so nothing is missed --}}
+                        <button type="button" x-show="readCount > 0" @click="deleteAllRead()" class="font-medium t-danger hover:underline"
+                                :title="unreadCount ? 'Unread notifications are kept' : null">Delete all</button>
+                    </div>
                 </div>
 
-                @if ($notifications->isEmpty())
-                    <div class="px-4 py-10 text-center">
-                        <div class="font-medium t-text-heading">You're all caught up</div>
-                        <p class="mt-1 text-sm t-text-muted">Stock levels are fine and nothing needs attention.</p>
-                    </div>
-                @else
-                    <ul class="max-h-[60vh] overflow-y-auto divide-y divide-[var(--color-border-light)]">
-                        @foreach ($shownNotifications as $alert)
-                            <li>
-                                <a href="{{ $alert['url'] }}" @click="markRead(@js($alert['key']))"
-                                   class="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[var(--color-bg-hover)]">
-                                    <span class="t-tone-{{ $alert['tone'] }} w-9 h-9 rounded-lg flex items-center justify-center shrink-0" aria-hidden="true">
-                                        @if ($alert['icon'] === 'stock')
-                                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
-                                        @elseif ($alert['icon'] === 'order')
-                                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                        @else
-                                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l5-5m-5 5l5 5" /></svg>
-                                        @endif
+                <ul x-show="visibleCount > 0" class="max-h-[60vh] overflow-y-auto divide-y divide-[var(--color-border-light)]">
+                    @foreach ($notifications as $alert)
+                        <li x-show="! isDeleted(@js($alert['key']))" class="relative group">
+                            <a href="{{ $alert['url'] }}" @click="markRead(@js($alert['key']))"
+                               class="flex items-start gap-3 pl-4 pr-12 py-3 transition-colors hover:bg-[var(--color-bg-hover)]">
+                                <span class="t-tone-{{ $alert['tone'] }} w-9 h-9 rounded-lg flex items-center justify-center shrink-0" aria-hidden="true">
+                                    @if ($alert['icon'] === 'stock')
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+                                    @elseif ($alert['icon'] === 'order')
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                    @else
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l5-5m-5 5l5 5" /></svg>
+                                    @endif
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="flex items-center gap-2">
+                                        <span class="text-sm t-text-heading" :class="isUnread(@js($alert['key'])) ? 'font-semibold' : 'font-medium'">{{ $alert['title'] }}</span>
+                                        <span x-show="isUnread(@js($alert['key']))" class="w-2 h-2 rounded-full shrink-0 bg-[var(--color-accent)]" aria-label="Unread"></span>
                                     </span>
-                                    <span class="min-w-0 flex-1">
-                                        <span class="block text-sm t-text-heading" :class="isUnread(@js($alert['key'])) ? 'font-semibold' : 'font-medium'">{{ $alert['title'] }}</span>
-                                        <span class="block text-xs t-text-muted truncate">{{ $alert['body'] }}</span>
-                                        @if ($alert['time'])
-                                            <span class="block text-xs t-text-muted mt-0.5">{{ $alert['time'] }}</span>
-                                        @endif
-                                    </span>
-                                    <span x-show="isUnread(@js($alert['key']))" class="mt-1.5 w-2 h-2 rounded-full shrink-0 bg-[var(--color-accent)]" aria-label="Unread"></span>
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
+                                    <span class="block text-xs t-text-muted truncate">{{ $alert['body'] }}</span>
+                                    @if ($alert['time'])
+                                        <span class="block text-xs t-text-muted mt-0.5">{{ $alert['time'] }}</span>
+                                    @endif
+                                </span>
+                            </a>
+                            <button type="button" @click="remove(@js($alert['key']))"
+                                    class="absolute right-2 top-2.5 p-1.5 rounded-lg t-text-muted hover:text-[var(--color-danger)] hover:bg-[var(--color-bg-hover)] transition-colors"
+                                    aria-label="Delete notification: {{ $alert['title'] }}" title="Delete">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                            </button>
+                        </li>
+                    @endforeach
+                </ul>
 
-                <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-t t-border text-sm" style="background-color: var(--color-bg-table-head)">
-                    <a href="{{ route('inventory.index', ['tab' => 'low_stock']) }}" class="font-medium t-link">Low stock</a>
-                    @if ($notifications->count() > $shownNotifications->count())
-                        <span class="t-text-muted">+{{ $notifications->count() - $shownNotifications->count() }} more</span>
-                    @endif
-                    <a href="{{ route('inventory.index', ['tab' => 'out_of_stock']) }}" class="font-medium t-link">Out of stock</a>
+                <div x-show="visibleCount === 0" class="px-4 py-10 text-center">
+                    <div class="font-medium t-text-heading">You're all caught up</div>
+                    <p class="mt-1 text-sm t-text-muted">No notifications right now.</p>
                 </div>
             </div>
         </div>

@@ -116,27 +116,42 @@ Alpine.data('themeManager', () => ({
 }));
 
 // Header bell. Alerts are worked out on the server; this remembers which ones the
-// user has seen (per user, in this browser). An alert's key changes when its
-// situation changes, e.g. stock drops again, so it shows as unread again.
+// user has seen or deleted (per user, in this browser). An alert's key changes
+// when its situation changes, e.g. stock drops again, so it comes back as unread.
 Alpine.data('notificationBell', (keys, userId) => ({
     open: false,
     seen: [],
-    storageKey: `tonzki_seen_notifications_${userId}`,
+    deleted: [],
+    seenKey: `tonzki_seen_notifications_${userId}`,
+    deletedKey: `tonzki_deleted_notifications_${userId}`,
 
     init() {
-        try {
-            this.seen = JSON.parse(localStorage.getItem(this.storageKey) || '[]');
-        } catch {
-            this.seen = [];
-        }
+        this.seen = this.load(this.seenKey);
+        this.deleted = this.load(this.deletedKey);
+    },
+
+    get visible() {
+        return keys.filter((key) => !this.deleted.includes(key));
+    },
+
+    get visibleCount() {
+        return this.visible.length;
     },
 
     get unreadCount() {
-        return keys.filter((key) => !this.seen.includes(key)).length;
+        return this.visible.filter((key) => !this.seen.includes(key)).length;
+    },
+
+    get readCount() {
+        return this.visibleCount - this.unreadCount;
     },
 
     isUnread(key) {
         return !this.seen.includes(key);
+    },
+
+    isDeleted(key) {
+        return this.deleted.includes(key);
     },
 
     toggle() {
@@ -144,19 +159,40 @@ Alpine.data('notificationBell', (keys, userId) => ({
     },
 
     markRead(key) {
-        if (!this.seen.includes(key)) this.save([...this.seen, key]);
+        if (!this.seen.includes(key)) this.seen = this.store(this.seenKey, [...this.seen, key]);
     },
 
     markAllRead() {
-        this.save([...keys]);
+        this.seen = this.store(this.seenKey, [...keys]);
     },
 
-    // Only keep keys for alerts that still exist, so the list never grows forever
-    save(seen) {
-        this.seen = seen.filter((key) => keys.includes(key));
+    // Deleting one alert is deliberate, so it goes even if it hasn't been read
+    remove(key) {
+        this.markRead(key);
+        this.deleted = this.store(this.deletedKey, [...this.deleted, key]);
+    },
+
+    // Delete all keeps unread alerts, so nothing gets cleared before it's seen
+    deleteAllRead() {
+        const read = this.visible.filter((key) => this.seen.includes(key));
+        this.deleted = this.store(this.deletedKey, [...this.deleted, ...read]);
+    },
+
+    load(storageKey) {
         try {
-            localStorage.setItem(this.storageKey, JSON.stringify(this.seen));
+            return JSON.parse(localStorage.getItem(storageKey) || '[]');
+        } catch {
+            return [];
+        }
+    },
+
+    // Only keep keys for alerts that still exist, so the lists never grow forever
+    store(storageKey, list) {
+        const kept = [...new Set(list)].filter((key) => keys.includes(key));
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(kept));
         } catch {}
+        return kept;
     },
 }));
 

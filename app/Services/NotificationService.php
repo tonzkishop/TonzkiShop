@@ -16,9 +16,6 @@ use Illuminate\Support\Collection;
  */
 class NotificationService
 {
-    /** Most alerts listed in the panel; the count still covers them all. */
-    public const LIMIT = 15;
-
     /**
      * @return Collection<int, array{key: string, tone: string, icon: string, title: string, body: string, url: string, time: ?string}>
      */
