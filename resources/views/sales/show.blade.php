@@ -55,11 +55,6 @@
                                                         · {{ $item->quantity < 0 ? 'Returned' : 'Given in exchange' }}
                                                     @endif
                                                 </div>
-                                                @if ($sale->status === 'completed' && ! $sale->isReturnOrExchange() && $item->quantity > 0)
-                                                    <x-button variant="secondary" size="sm" :href="route('sales.returns.create', ['sale_item_id' => $item->id])" data-print-hide>
-                                                        Return / exchange<span class="sr-only"> {{ $item->product->name }}</span>
-                                                    </x-button>
-                                                @endif
                                             @elseif ($item->isService())
                                                 <span class="font-medium t-text-heading">{{ $item->name }}</span>
                                                 <div class="text-xs t-text-muted">
@@ -168,6 +163,20 @@
                     </div>
                 </dl>
             </x-card>
+            @if ($sale->status === 'completed' && ! $sale->isReturnOrExchange())
+                <div class="space-y-3" data-print-hide>
+                    @foreach ($sale->items as $item)
+                        @if ($item->product && $item->quantity > 0)
+                            <div class="space-y-2">
+                                <p class="text-sm font-medium t-text-heading">{{ $item->product->name }}</p>
+                                <x-button variant="secondary" :href="route('sales.returns.create', ['sale_item_id' => $item->id])" class="w-full">
+                                    Return / exchange<span class="sr-only"> {{ $item->product->name }}</span>
+                                </x-button>
+                            </div>
+                        @endif
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
 </x-app-layout>
