@@ -113,9 +113,7 @@
                             <th scope="col" class="t-num">Price</th>
                             <th scope="col">Stock</th>
                             <th scope="col">Status</th>
-                            @if ($tab === 'inactive')
-                                <th scope="col">Actions</th>
-                            @endif
+                            <th scope="col">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -163,8 +161,10 @@
                                     <div class="hidden sm:block text-xs t-text-muted mt-0.5">min {{ $product->minimum_stock }}</div>
                                 </td>
                                 <td data-label="Status"><x-status-badge :status="$product->is_active ? $product->stock_status : 'Inactive'" /></td>
-                                @if ($tab === 'inactive')
-                                    <td data-label="Actions">
+                                <td data-label="Actions">
+                                    @if ($product->is_active)
+                                        <x-button variant="secondary" size="sm" :href="route('inventory.edit', $product)" :aria-label="'Edit '.$product->name">Edit</x-button>
+                                    @else
                                         <form method="POST" action="{{ route('inventory.reactivate', $product) }}">
                                             @csrf
                                             @method('PATCH')
@@ -175,8 +175,8 @@
                                             @method('DELETE')
                                             <x-button type="submit" variant="danger" size="sm" :aria-label="'Delete '.$product->name">Delete</x-button>
                                         </form>
-                                    </td>
-                                @endif
+                                    @endif
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
