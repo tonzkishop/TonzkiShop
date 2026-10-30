@@ -107,13 +107,20 @@
 
         <x-card title="Photos" description="Up to 6 images, 4 MB each.">
             @if ($editing && $product->images->isNotEmpty())
+                <p class="t-field-hint mb-4">Select photos to remove, then save changes. Uncheck a photo to keep it.</p>
                 <div class="grid grid-cols-3 gap-2 mb-4">
                     @foreach ($product->images as $image)
-                        <div class="relative aspect-square rounded-md overflow-hidden border t-border">
-                            <img src="{{ $image->public_url }}" alt="" class="w-full h-full object-cover">
-                            @if ($image->is_primary)
-                                <span class="absolute bottom-1 left-1 text-[10px] font-semibold px-1.5 py-0.5 rounded t-tone-accent">Primary</span>
-                            @endif
+                        <div>
+                            <div class="relative aspect-square rounded-md overflow-hidden border t-border">
+                                <img src="{{ $image->public_url }}" alt="" class="w-full h-full object-cover">
+                                @if ($image->is_primary)
+                                    <span class="absolute bottom-1 left-1 text-[10px] font-semibold px-1.5 py-0.5 rounded t-tone-accent">Primary</span>
+                                @endif
+                            </div>
+                            <label class="flex items-center gap-2 text-sm mt-2">
+                                <input type="checkbox" name="remove_images[]" value="{{ $image->id }}" @checked(in_array($image->id, (array) old('remove_images', []))) aria-label="Remove photo {{ $loop->iteration }}">
+                                Remove
+                            </label>
                         </div>
                     @endforeach
                 </div>
@@ -136,6 +143,8 @@
 
             @error('images') <p class="mt-2 text-sm t-danger">{{ $message }}</p> @enderror
             @error('images.*') <p class="mt-2 text-sm t-danger">{{ $message }}</p> @enderror
+            @error('remove_images') <p class="mt-2 text-sm t-danger">{{ $message }}</p> @enderror
+            @error('remove_images.*') <p class="mt-2 text-sm t-danger">{{ $message }}</p> @enderror
         </x-card>
     </div>
 </div>

@@ -17,6 +17,7 @@
             'in_stock' => 'In stock',
             'low_stock' => 'Low stock',
             'out_of_stock' => 'Out of stock',
+            'inactive' => 'Inactive products',
         ] as $key => $label)
             <x-tab :href="route('inventory.index', array_merge($filterParams, ['tab' => $key]))" :active="$tab === $key" :count="$counts[$key]">{{ $label }}</x-tab>
         @endforeach
@@ -112,6 +113,9 @@
                             <th scope="col" class="t-num">Price</th>
                             <th scope="col">Stock</th>
                             <th scope="col">Status</th>
+                            @if ($tab === 'inactive')
+                                <th scope="col">Actions</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -125,7 +129,11 @@
                             @endphp
                             <tr>
                                 <td data-label="Product">
-                                    <a href="{{ route('inventory.show', $product) }}" class="flex items-center gap-3 group">
+                                    @if ($product->is_active)
+                                        <a href="{{ route('inventory.show', $product) }}" class="flex items-center gap-3 group">
+                                    @else
+                                        <div class="flex items-center gap-3 group">
+                                    @endif
                                         @if ($product->primary_image)
                                             <img src="{{ $product->primary_image->public_url }}" alt="" class="w-10 h-10 rounded-lg object-cover border t-border shrink-0">
                                         @else
@@ -137,7 +145,11 @@
                                             <span class="block font-medium t-text-heading group-hover:text-[var(--color-accent)] transition-colors">{{ $product->name }}</span>
                                             <span class="block text-xs t-text-muted">{{ $product->category->name ?? 'Uncategorized' }}</span>
                                         </span>
-                                    </a>
+                                    @if ($product->is_active)
+                                        </a>
+                                    @else
+                                        </div>
+                                    @endif
                                 </td>
                                 <td data-label="SKU" class="whitespace-nowrap font-mono text-xs">{{ $product->sku }}</td>
                                 <td data-label="Price" class="t-num whitespace-nowrap font-medium t-text-heading">@money($product->price)</td>
@@ -150,7 +162,16 @@
                                     </div>
                                     <div class="hidden sm:block text-xs t-text-muted mt-0.5">min {{ $product->minimum_stock }}</div>
                                 </td>
-                                <td data-label="Status"><x-status-badge :status="$product->stock_status" /></td>
+                                <td data-label="Status"><x-status-badge :status="$product->is_active ? $product->stock_status : 'Inactive'" /></td>
+                                @if ($tab === 'inactive')
+                                    <td data-label="Actions">
+                                        <form method="POST" action="{{ route('inventory.reactivate', $product) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <x-button type="submit" variant="secondary" size="sm" :aria-label="'Reactivate '.$product->name">Reactivate</x-button>
+                                        </form>
+                                    </td>
+                                @endif
                             </tr>
                         @endforeach
                     </tbody>

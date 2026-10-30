@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -23,8 +26,8 @@ class ProductController extends Controller
 
         // Base query with the search / category / price filters applied.
         // Shared by the listing and the tab counts so the badges match the results.
-        $base = function () use ($filters) {
-            $query = Product::where('is_active', true);
+        $base = function (bool $active = true) use ($filters) {
+            $query = Product::where('is_active', $active);
 
             if ($filters['search']) {
                 $search = $filters['search'];
@@ -59,7 +62,7 @@ class ProductController extends Controller
             };
         };
 
-        $products = $applyTab($base()->with('category'), $tab)
+        $products = $applyTab($base($tab !== 'inactive')->with(['category', 'images']), $tab)
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
@@ -69,6 +72,7 @@ class ProductController extends Controller
             'in_stock' => $applyTab($base(), 'in_stock')->count(),
             'low_stock' => $applyTab($base(), 'low_stock')->count(),
             'out_of_stock' => $applyTab($base(), 'out_of_stock')->count(),
+            'inactive' => $base(false)->count(),
         ];
 
         $categories = Category::orderBy('name')->get();
@@ -158,6 +162,8 @@ class ProductController extends Controller
             'status' => 'required|string',
             'images' => 'nullable|array|max:6',
             'images.*' => 'image|max:4096',
+            'remove_images' => 'nullable|array',
+            'remove_images.*' => ['integer', 'distinct', Rule::exists('product_images', 'id')->where('product_id', $product->id)],
         ]);
 
         $validated['is_active'] = $validated['status'] === 'active';
@@ -173,7 +179,16 @@ class ProductController extends Controller
             ]);
         }
 
-        $product->update(Arr::except($validated, 'images'));
+        $product->update(Arr::except($validated, ['images', 'remove_images']));
+        foreach ($product->images()->whereIn('id', $validated['remove_images'] ?? [])->get() as $image) {
+            Storage::disk('public')->delete($image->storage_path);
+            $image->delete();
+        }
+
+        if (! $product->images()->where('is_primary', true)->exists()) {
+            $product->images()->orderBy('id')->first()?->update(['is_primary' => true]);
+        }
+
         $this->storeImages($request, $product);
 
         return redirect()->route($product->is_active ? 'inventory.show' : 'inventory.index', $product->is_active ? $product : [])
@@ -186,6 +201,14 @@ class ProductController extends Controller
 
         return redirect()->route('inventory.index')
             ->with('success', 'Product deactivated successfully.');
+    }
+
+    public function reactivate(Product $product): RedirectResponse
+    {
+        $product->update(['is_active' => true, 'status' => 'active']);
+
+        return redirect()->route('inventory.show', $product)
+            ->with('success', "{$product->name} is active again.");
     }
 
     public function export(Request $request)

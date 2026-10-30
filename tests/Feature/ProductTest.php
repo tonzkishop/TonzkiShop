@@ -82,6 +82,98 @@ class ProductTest extends TestCase
         $this->assertDatabaseMissing('products', ['sku' => 'DR-1']);
     }
 
+    public function test_selected_photo_is_deleted_and_remaining_photo_becomes_primary(): void
+    {
+        Storage::fake('public');
+        $product = Product::factory()->create(['sku' => 'DR-1']);
+        $removed = $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
+        $kept = $product->images()->create(['storage_path' => 'products/keep.jpg', 'url' => 'storage/products/keep.jpg', 'is_primary' => false]);
+        Storage::disk('public')->put($removed->storage_path, 'old photo');
+        Storage::disk('public')->put($kept->storage_path, 'kept photo');
+        $this->actingAs(User::factory()->create());
+        $this->get(route('inventory.edit', $product))->assertOk()->assertSee('name="remove_images[]"', false);
+
+        $this->put(route('inventory.update', $product), $this->payload($product->category, ['remove_images' => [$removed->id]]))
+            ->assertRedirect(route('inventory.show', $product));
+
+        $this->assertDatabaseMissing('product_images', ['id' => $removed->id]);
+        $this->assertDatabaseHas('product_images', ['id' => $kept->id, 'is_primary' => true]);
+        Storage::disk('public')->assertMissing($removed->storage_path);
+        Storage::disk('public')->assertExists($kept->storage_path);
+    }
+
+    public function test_all_photos_can_be_removed_and_replaced(): void
+    {
+        Storage::fake('public');
+        $product = Product::factory()->create(['sku' => 'DR-1']);
+        $image = $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
+        Storage::disk('public')->put($image->storage_path, 'old photo');
+        $this->actingAs(User::factory()->create());
+
+        $this->put(route('inventory.update', $product), $this->payload($product->category, ['remove_images' => [$image->id]]))
+            ->assertRedirect(route('inventory.show', $product));
+
+        $this->assertSame(0, $product->images()->count());
+        Storage::disk('public')->assertMissing($image->storage_path);
+        $this->get(route('inventory.show', $product))->assertOk();
+
+        $this->put(route('inventory.update', $product), $this->payload($product->category, [
+            'images' => [UploadedFile::fake()->image('replacement.jpg')],
+        ]))->assertRedirect(route('inventory.show', $product));
+
+        $this->assertSame(1, $product->images()->where('is_primary', true)->count());
+        Storage::disk('public')->assertExists($product->fresh()->primary_image->storage_path);
+    }
+
+    public function test_replacing_a_primary_photo_in_the_same_save_sets_a_new_primary(): void
+    {
+        Storage::fake('public');
+        $product = Product::factory()->create(['sku' => 'DR-1']);
+        $image = $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
+        Storage::disk('public')->put($image->storage_path, 'old photo');
+
+        $this->actingAs(User::factory()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+            'remove_images' => [$image->id],
+            'images' => [UploadedFile::fake()->image('new.jpg')],
+        ]))->assertRedirect(route('inventory.show', $product));
+
+        $this->assertSame(1, $product->images()->count());
+        $this->assertSame(1, $product->images()->where('is_primary', true)->count());
+        Storage::disk('public')->assertMissing($image->storage_path);
+        Storage::disk('public')->assertExists($product->fresh()->primary_image->storage_path);
+    }
+
+    public function test_photos_from_another_product_cannot_be_removed(): void
+    {
+        Storage::fake('public');
+        $product = Product::factory()->create(['sku' => 'DR-1']);
+        $other = Product::factory()->create();
+        $image = $other->images()->create(['storage_path' => 'products/other.jpg', 'url' => 'storage/products/other.jpg', 'is_primary' => true]);
+        Storage::disk('public')->put($image->storage_path, 'other photo');
+
+        $this->actingAs(User::factory()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+            'remove_images' => [$image->id],
+        ]))->assertSessionHasErrors('remove_images.0');
+
+        $this->assertDatabaseHas('product_images', ['id' => $image->id, 'product_id' => $other->id]);
+        Storage::disk('public')->assertExists($image->storage_path);
+    }
+
+    public function test_invalid_product_changes_do_not_remove_selected_photos(): void
+    {
+        Storage::fake('public');
+        $product = Product::factory()->create(['sku' => 'DR-1']);
+        $image = $product->images()->create(['storage_path' => 'products/keep.jpg', 'url' => 'storage/products/keep.jpg', 'is_primary' => true]);
+        Storage::disk('public')->put($image->storage_path, 'kept photo');
+
+        $this->actingAs(User::factory()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+            'name' => '', 'remove_images' => [$image->id],
+        ]))->assertSessionHasErrors('name');
+
+        $this->assertDatabaseHas('product_images', ['id' => $image->id]);
+        Storage::disk('public')->assertExists($image->storage_path);
+    }
+
     public function test_saving_an_inactive_product_returns_to_inventory(): void
     {
         $user = User::factory()->create();
