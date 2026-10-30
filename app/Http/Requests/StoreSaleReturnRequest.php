@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,6 +24,7 @@ class StoreSaleReturnRequest extends FormRequest
     {
         return [
             'type' => ['required', Rule::in(['return', 'exchange'])],
+            'sale_item_id' => 'nullable|integer|exists:sale_items,id',
             'customer_name' => 'nullable|string|max:255',
             'purchase_date' => 'required|date_format:Y-m-d|before_or_equal:today',
             'product_id' => 'required|exists:products,id',
@@ -40,6 +42,23 @@ class StoreSaleReturnRequest extends FormRequest
     {
         return [
             function (Validator $validator) {
+                if ($this->filled('sale_item_id') && ! $validator->errors()->has('sale_item_id')) {
+                    $item = SaleItem::with('sale')->find($this->input('sale_item_id'));
+                    if (! $item || ! $item->product_id || $item->quantity <= 0 || $item->sale->status !== 'completed' || $item->sale->isReturnOrExchange()) {
+                        $validator->errors()->add('sale_item_id', 'Choose a product from a completed sale.');
+                    } else {
+                        if ((int) $this->input('product_id') !== $item->product_id) {
+                            $validator->errors()->add('product_id', 'The returned product must match the selected sale item.');
+                        }
+                        if ($this->input('purchase_date') !== $item->sale->created_at->toDateString()) {
+                            $validator->errors()->add('purchase_date', 'Use the purchase date from the selected sale.');
+                        }
+                        if ((int) $this->input('quantity', 1) > $item->quantity) {
+                            $validator->errors()->add('quantity', 'The quantity cannot exceed the quantity purchased.');
+                        }
+                    }
+                }
+
                 if ($validator->errors()->hasAny(['product_id', 'purchase_date'])) {
                     return;
                 }

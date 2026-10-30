@@ -8,6 +8,7 @@ use App\Models\Supplier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -209,6 +210,30 @@ class ProductController extends Controller
 
         return redirect()->route('inventory.show', $product)
             ->with('success', "{$product->name} is active again.");
+    }
+
+    public function permanentlyDelete(Product $product): RedirectResponse
+    {
+        return DB::transaction(function () use ($product): RedirectResponse {
+            $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $redirect = redirect()->route('inventory.index', ['tab' => 'inactive']);
+
+            if ($product->is_active) {
+                return $redirect->with('error', 'Set the product to inactive before deleting it.');
+            }
+
+            if ($product->saleItems()->exists() || $product->inventoryMovements()->exists()) {
+                return $redirect->with('error', 'This product has sales or stock history and cannot be deleted. Keep it inactive to preserve those records.');
+            }
+
+            $paths = $product->images()->pluck('storage_path')->all();
+            $product->delete();
+            DB::afterCommit(function () use ($paths): void {
+                Storage::disk('public')->delete($paths);
+            });
+
+            return $redirect->with('success', 'Product permanently deleted.');
+        });
     }
 
     public function export(Request $request)

@@ -170,6 +170,11 @@
                                             @method('PATCH')
                                             <x-button type="submit" variant="secondary" size="sm" :aria-label="'Reactivate '.$product->name">Reactivate</x-button>
                                         </form>
+                                        <form method="POST" action="{{ route('inventory.delete', $product) }}" onsubmit="return confirm('Permanently delete this product and its photos? This cannot be undone. Products with sales or stock history cannot be deleted.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <x-button type="submit" variant="danger" size="sm" :aria-label="'Delete '.$product->name">Delete</x-button>
+                                        </form>
                                     </td>
                                 @endif
                             </tr>

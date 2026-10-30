@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\SaleItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -27,6 +28,68 @@ class ProductTest extends TestCase
             'minimum_stock' => 2,
             'status' => 'active',
         ], $overrides);
+    }
+
+    public function test_unused_inactive_product_and_its_photos_can_be_deleted(): void
+    {
+        Storage::fake('public');
+        $product = Product::factory()->create(['is_active' => false, 'status' => 'inactive']);
+        $image = $product->images()->create(['storage_path' => 'products/delete.jpg', 'url' => 'storage/products/delete.jpg']);
+        Storage::disk('public')->put($image->storage_path, 'photo');
+        $this->actingAs(User::factory()->create());
+        $this->get(route('inventory.index', ['tab' => 'inactive']))
+            ->assertSee(route('inventory.delete', $product), false);
+
+        $this->delete(route('inventory.delete', $product))
+            ->assertRedirect(route('inventory.index', ['tab' => 'inactive']))
+            ->assertSessionHas('success', 'Product permanently deleted.');
+
+        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+        $this->assertDatabaseMissing('product_images', ['id' => $image->id]);
+        Storage::disk('public')->assertMissing($image->storage_path);
+    }
+
+    public function test_active_products_must_be_deactivated_before_deletion(): void
+    {
+        $product = Product::factory()->create();
+
+        $this->actingAs(User::factory()->create())->delete(route('inventory.delete', $product))
+            ->assertSessionHas('error', 'Set the product to inactive before deleting it.');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => true]);
+    }
+
+    public function test_products_with_sales_history_cannot_be_deleted(): void
+    {
+        $product = Product::factory()->create(['is_active' => false]);
+        $saleItem = SaleItem::factory()->for($product)->create();
+
+        $this->actingAs(User::factory()->create())->delete(route('inventory.delete', $product))
+            ->assertSessionHas('error', 'This product has sales or stock history and cannot be deleted. Keep it inactive to preserve those records.');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
+        $this->assertDatabaseHas('sale_items', ['id' => $saleItem->id, 'product_id' => $product->id]);
+    }
+
+    public function test_products_with_stock_history_cannot_be_deleted(): void
+    {
+        $product = Product::factory()->create(['is_active' => false]);
+        $movement = $product->inventoryMovements()->create(['type' => 'ADJUSTMENT', 'quantity' => 1, 'previous_quantity' => 0, 'new_quantity' => 1]);
+
+        $this->actingAs(User::factory()->create())->delete(route('inventory.delete', $product))
+            ->assertSessionHas('error', 'This product has sales or stock history and cannot be deleted. Keep it inactive to preserve those records.');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
+        $this->assertDatabaseHas('inventory_movements', ['id' => $movement->id]);
+    }
+
+    public function test_guests_cannot_delete_products(): void
+    {
+        $product = Product::factory()->create(['is_active' => false]);
+
+        $this->delete(route('inventory.delete', $product))->assertRedirect(route('login'));
+
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
     }
 
     public function test_photos_are_saved_when_creating_a_product(): void

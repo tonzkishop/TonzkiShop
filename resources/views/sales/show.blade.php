@@ -55,6 +55,11 @@
                                                         · {{ $item->quantity < 0 ? 'Returned' : 'Given in exchange' }}
                                                     @endif
                                                 </div>
+                                                @if ($sale->status === 'completed' && ! $sale->isReturnOrExchange() && $item->quantity > 0)
+                                                    <x-button variant="secondary" size="sm" :href="route('sales.returns.create', ['sale_item_id' => $item->id])" data-print-hide>
+                                                        Return / exchange<span class="sr-only"> {{ $item->product->name }}</span>
+                                                    </x-button>
+                                                @endif
                                             @elseif ($item->isService())
                                                 <span class="font-medium t-text-heading">{{ $item->name }}</span>
                                                 <div class="text-xs t-text-muted">

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\ReportService;
@@ -14,6 +15,64 @@ use Tests\TestCase;
 class SaleReturnTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_returns_start_from_each_product_on_a_completed_sale(): void
+    {
+        $sale = Sale::factory()->create(['customer_name' => 'Ana']);
+        $item = SaleItem::factory()->for($sale)->create();
+        $second = SaleItem::factory()->for($sale)->create();
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('sales.index'))->assertDontSee('Return / exchange');
+        $this->get(route('sales.show', $sale))
+            ->assertSee(route('sales.returns.create', ['sale_item_id' => $item->id]), false)
+            ->assertSee(route('sales.returns.create', ['sale_item_id' => $second->id]), false);
+        $this->get(route('sales.returns.create', ['sale_item_id' => $item->id]))
+            ->assertOk()
+            ->assertSee('value="Ana"', false)
+            ->assertSee('name="sale_item_id" value="'.$item->id.'"', false)
+            ->assertViewHas('saleItem', fn ($selected) => $selected->id === $item->id)
+            ->assertViewHas('selectedProduct', fn ($selected) => $selected['id'] === $item->product_id);
+    }
+
+    public function test_pending_sales_do_not_offer_item_returns(): void
+    {
+        $sale = Sale::factory()->pending()->create();
+        $item = SaleItem::factory()->for($sale)->create();
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('sales.show', $sale))->assertDontSee('Return / exchange');
+        $this->get(route('sales.returns.create', ['sale_item_id' => $item->id]))->assertNotFound();
+    }
+
+    public function test_selected_receipt_determines_the_refund_price(): void
+    {
+        StoreSetting::getSettings()->update(['tax_rate' => 0]);
+        $product = Product::factory()->create();
+        $item = SaleItem::factory()->for($product)->create(['unit_price' => 80]);
+        SaleItem::factory()->for($product)->create(['unit_price' => 200]);
+
+        $this->actingAs(User::factory()->create())->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id, 'type' => 'return', 'product_id' => $product->id,
+            'purchase_date' => $item->sale->created_at->toDateString(), 'reason' => 'defect', 'quantity' => 1,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $return = Sale::where('type', 'return')->firstOrFail();
+        $this->assertEqualsWithDelta(-80, (float) $return->total, 0.001);
+    }
+
+    public function test_return_context_rejects_a_different_product_date_or_excess_quantity(): void
+    {
+        $item = SaleItem::factory()->create();
+        $other = Product::factory()->create();
+
+        $this->actingAs(User::factory()->create())->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id, 'type' => 'return', 'product_id' => $other->id,
+            'purchase_date' => now()->subDay()->toDateString(), 'reason' => 'defect', 'quantity' => 2,
+        ])->assertSessionHasErrors(['product_id', 'purchase_date', 'quantity']);
+
+        $this->assertSame(0, Sale::where('type', 'return')->count());
+    }
 
     public function test_return_page_renders(): void
     {

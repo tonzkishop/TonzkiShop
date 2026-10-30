@@ -166,7 +166,11 @@ class SaleService
             }
 
             // Refund what was charged on the purchase date when that sale is on record
-            $paid = $this->pricePaid($returned, $data['purchase_date']);
+            $originalItem = ! empty($data['sale_item_id']) ? SaleItem::findOrFail($data['sale_item_id']) : null;
+            $paid = $originalItem ? [
+                'price' => (float) $originalItem->unit_price,
+                'cost' => (float) $originalItem->unit_cost,
+            ] : $this->pricePaid($returned, $data['purchase_date']);
             $lines = [[
                 'product_id' => $returned->id,
                 'quantity' => -$quantity,

@@ -7,6 +7,7 @@ use App\Http\Requests\StoreSaleReturnRequest;
 use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\Service;
 use App\Services\SaleService;
 use App\Support\Money;
@@ -66,9 +67,27 @@ class SaleController extends Controller
         }
     }
 
-    public function createReturn()
+    public function createReturn(Request $request)
     {
-        return view('sales.return', ['reasons' => Sale::RETURN_REASONS]);
+        $saleItem = null;
+        if ($request->has('sale_item_id')) {
+            $saleItem = SaleItem::with(['sale', 'product'])
+                ->whereHas('sale', fn ($query) => $query->orders()->where('status', 'completed'))
+                ->whereHas('product')
+                ->where('quantity', '>', 0)
+                ->findOrFail($request->query('sale_item_id'));
+        }
+
+        $selectedProduct = $saleItem ? [
+            'id' => $saleItem->product_id,
+            'name' => $saleItem->product->name,
+            'sku' => $saleItem->product->sku,
+            'price' => (float) $saleItem->unit_price,
+            'quantity' => $saleItem->product->quantity,
+            'listedOn' => $saleItem->product->created_at->toDateString(),
+        ] : null;
+
+        return view('sales.return', ['reasons' => Sale::RETURN_REASONS, 'saleItem' => $saleItem, 'selectedProduct' => $selectedProduct]);
     }
 
     public function storeReturn(StoreSaleReturnRequest $request, SaleService $saleService)

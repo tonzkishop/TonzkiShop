@@ -1,11 +1,14 @@
 <x-app-layout>
-    <x-page-header title="Return / exchange" subtitle="Take back an item, refund it, or swap it for another." :back="route('sales.index')" back-label="Sales" />
+    <x-page-header title="Return / exchange" :subtitle="$saleItem ? 'For order '.$saleItem->sale->order_number : 'Take back an item, refund it, or swap it for another.'" :back="$saleItem ? route('sales.show', $saleItem->sale) : route('sales.index')" :back-label="$saleItem ? 'Back to sale' : 'Sales'" />
 
     @php $taxRate = \App\Services\SaleService::taxRate(); @endphp
 
     <div x-data="saleReturn()">
         <form action="{{ route('sales.returns.store') }}" method="POST" @submit="submitting = true">
             @csrf
+            @if ($saleItem)
+                <input type="hidden" name="sale_item_id" value="{{ $saleItem->id }}">
+            @endif
             <input type="hidden" name="type" :value="type">
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
@@ -18,10 +21,10 @@
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <x-field label="Customer name" for="customer_name" hint="Optional — leave blank for a walk-in.">
-                                <input id="customer_name" type="text" name="customer_name" value="{{ old('customer_name') }}" maxlength="255" placeholder="e.g. Juan Dela Cruz" class="t-input t-control" autocomplete="off">
+                                <input id="customer_name" type="text" name="customer_name" value="{{ old('customer_name', $saleItem?->sale->customer_name) }}" maxlength="255" placeholder="e.g. Juan Dela Cruz" class="t-input t-control" autocomplete="off">
                             </x-field>
                             <x-field label="Purchase date" for="purchase_date" :required="true">
-                                <input id="purchase_date" type="date" name="purchase_date" x-model="purchaseDate" :min="listedOn" max="{{ now()->toDateString() }}" class="t-input t-control" required>
+                                <input id="purchase_date" type="date" name="purchase_date" x-model="purchaseDate" :min="listedOn" max="{{ now()->toDateString() }}" class="t-input t-control" @readonly($saleItem) required>
                                 <p x-show="listedOn && ! dateTooEarly" style="display: none;" class="t-field-hint" x-text="'Earliest: ' + formatDate(listedOn) + ', when ' + returned.selected?.name + ' was added.'"></p>
                                 <p x-show="dateTooEarly" style="display: none;" class="mt-1.5 text-sm t-danger" role="alert" x-text="returned.selected?.name + ' was only added on ' + formatDate(listedOn) + '. Pick that date or later.'"></p>
                             </x-field>
@@ -30,7 +33,13 @@
 
                     {{-- Not clipped: the search results have to overflow the card --}}
                     <x-card :clip="false" class="relative z-20" title="Item being returned">
-                        @include('sales.partials.return-item-picker', ['picker' => 'returned', 'inputName' => 'product_id', 'inputId' => 'returned_search', 'requireStock' => false])
+                        @if ($saleItem)
+                            <input type="hidden" name="product_id" value="{{ $saleItem->product_id }}">
+                            <p class="font-medium t-text-heading">{{ $saleItem->product->name }}</p>
+                            <p class="text-sm t-text-muted">{{ $saleItem->product->sku }} · {{ $saleItem->quantity }} purchased</p>
+                        @else
+                            @include('sales.partials.return-item-picker', ['picker' => 'returned', 'inputName' => 'product_id', 'inputId' => 'returned_search', 'requireStock' => false])
+                        @endif
                     </x-card>
 
                     <x-card :clip="false" class="relative z-10" title="Exchanged for" x-show="type === 'exchange'" style="display: none;">
@@ -40,7 +49,7 @@
                     <x-card title="Details">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <x-field label="Quantity" for="quantity" hint="Optional — defaults to 1.">
-                                <input id="quantity" type="number" name="quantity" min="1" x-model.number="quantity" placeholder="1" class="t-input t-control tabular-nums">
+                                <input id="quantity" type="number" name="quantity" min="1" @if ($saleItem) max="{{ $saleItem->quantity }}" @endif x-model.number="quantity" placeholder="1" class="t-input t-control tabular-nums">
                             </x-field>
 
                             <fieldset class="sm:col-span-2">
@@ -83,7 +92,7 @@
                                 <dd class="text-2xl font-semibold tracking-tight tabular-nums t-text-heading" x-text="money(Math.abs(balance))"></dd>
                             </div>
                         </dl>
-                        <p class="t-field-hint">Uses the price paid on the purchase date when that sale is on record, otherwise today’s price.</p>
+                        <p class="t-field-hint">{{ $saleItem ? 'Uses the price paid for this item on the selected receipt.' : 'Uses the price paid on the purchase date when that sale is on record, otherwise today’s price.' }}</p>
 
                         @if ($errors->any())
                             <div class="mt-4 rounded-lg border px-3 py-2 text-sm t-danger-bg" role="alert">
@@ -150,13 +159,15 @@
                 type: @js(old('type', request('type') === 'exchange' ? 'exchange' : 'return')),
                 reason: @js(old('reason', '')),
                 quantity: @js(old('quantity') ? (int) old('quantity') : null),
-                purchaseDate: @js(old('purchase_date', '')),
+                purchaseDate: @js(old('purchase_date', $saleItem?->sale->created_at->toDateString() ?? '')),
                 taxRate: @js($taxRate),
                 submitting: false,
                 returned: picker(),
                 exchanged: picker(),
 
                 init() {
+                    const selected = @js($selectedProduct);
+                    if (selected) this.returned.selected = selected;
                     window.addEventListener('pageshow', () => { this.submitting = false; });
                 },
 

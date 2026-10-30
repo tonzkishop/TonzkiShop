@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/products/search', [ApiProductController::class, 'search'])->name('api.products.search');
 
     // Inventory
+    Route::delete('/inventory/{product}/permanent', [ProductController::class, 'permanentlyDelete'])->name('inventory.delete');
     Route::patch('/inventory/{product}/reactivate', [ProductController::class, 'reactivate'])->name('inventory.reactivate');
     Route::resource('inventory', ProductController::class)->parameters([
         'inventory' => 'product',
