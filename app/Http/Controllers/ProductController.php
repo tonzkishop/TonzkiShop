@@ -109,7 +109,7 @@ class ProductController extends Controller
         $product = Product::create(Arr::except($validated, 'images'));
         $this->storeImages($request, $product);
 
-        return redirect()->route('inventory.show', $product)
+        return redirect()->route($product->is_active ? 'inventory.show' : 'inventory.index', $product->is_active ? $product : [])
             ->with('success', 'Product created successfully.');
     }
 
@@ -176,7 +176,7 @@ class ProductController extends Controller
         $product->update(Arr::except($validated, 'images'));
         $this->storeImages($request, $product);
 
-        return redirect()->route('inventory.show', $product)
+        return redirect()->route($product->is_active ? 'inventory.show' : 'inventory.index', $product->is_active ? $product : [])
             ->with('success', 'Product updated successfully.');
     }
 

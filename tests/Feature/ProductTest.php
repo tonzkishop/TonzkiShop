@@ -82,6 +82,33 @@ class ProductTest extends TestCase
         $this->assertDatabaseMissing('products', ['sku' => 'DR-1']);
     }
 
+    public function test_saving_an_inactive_product_returns_to_inventory(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+        $product = Product::factory()->for($category)->create(['sku' => 'DR-1', 'is_active' => true]);
+
+        $this->actingAs($user)->put(route('inventory.update', $product), $this->payload($category, ['status' => 'inactive']))
+            ->assertRedirect(route('inventory.index'))
+            ->assertSessionHas('success', 'Product updated successfully.');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Disc Rotor', 'is_active' => false]);
+        $this->get(route('inventory.index'))->assertOk();
+    }
+
+    public function test_creating_an_inactive_product_returns_to_inventory(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+
+        $this->actingAs($user)->post(route('inventory.store'), $this->payload($category, ['status' => 'inactive']))
+            ->assertRedirect(route('inventory.index'))
+            ->assertSessionHas('success', 'Product created successfully.');
+
+        $this->assertDatabaseHas('products', ['sku' => 'DR-1', 'is_active' => false]);
+        $this->get(route('inventory.index'))->assertOk();
+    }
+
     public function test_low_stock_level_is_editable(): void
     {
         $user = User::factory()->create();
