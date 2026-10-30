@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Models\StoreSetting;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SaleService
 {
@@ -20,6 +21,45 @@ class SaleService
     public static function taxRate(): float
     {
         return (float) StoreSetting::getSettings()->tax_rate;
+    }
+
+    public function deleteSale(Sale $sale, int $userId): void
+    {
+        DB::transaction(function () use ($sale, $userId): void {
+            $sale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
+            $movements = InventoryMovement::where('reference_type', Sale::class)
+                ->where('reference_id', $sale->id)->lockForUpdate()->get();
+            $changes = $movements->groupBy('product_id')->map(fn ($rows) => -$rows->sum('quantity'));
+            $products = Product::whereIn('id', $changes->keys())->orderBy('id')->lockForUpdate()->get();
+
+            foreach ($products as $product) {
+                $change = (int) $changes[$product->id];
+                if ($product->quantity + $change < 0) {
+                    throw ValidationException::withMessages([
+                        'sale' => "Cannot delete this transaction: reversing it would make stock negative for {$product->name}.",
+                    ]);
+                }
+            }
+
+            foreach ($products as $product) {
+                $change = (int) $changes[$product->id];
+                if ($change === 0) {
+                    continue;
+                }
+                $previous = $product->quantity;
+                $product->update(['quantity' => $previous + $change]);
+                $product->inventoryMovements()->create([
+                    'type' => 'SALE_DELETION',
+                    'quantity' => $change,
+                    'previous_quantity' => $previous,
+                    'new_quantity' => $previous + $change,
+                    'created_by' => $userId,
+                ]);
+            }
+
+            InventoryMovement::whereIn('id', $movements->modelKeys())->delete();
+            $sale->delete();
+        });
     }
 
     /**

@@ -119,6 +119,14 @@
                                         View<span class="sr-only"> {{ $sale->order_number }}</span>
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
                                     </x-button>
+                                    <form method="POST" action="{{ route('sales.destroy', $sale) }}" class="inline-block" onsubmit="return confirm('Permanently delete this transaction? Its stock changes and financial effects will be reversed. This cannot be undone.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <x-button type="submit" variant="danger" size="sm" :aria-label="'Delete '.$sale->order_number" title="Delete sale">
+                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12m-10 0V4h8v3M5 7l1 13h12l1-13M10 10v7m4-7v7" /></svg>
+                                            <span class="sr-only">Delete sale</span>
+                                        </x-button>
+                                    </form>
                                 </td>
                             </tr>
                         @endforeach

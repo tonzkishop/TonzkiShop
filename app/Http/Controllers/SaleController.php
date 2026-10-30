@@ -13,8 +13,10 @@ use App\Services\SaleService;
 use App\Support\Money;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SaleController extends Controller
@@ -107,6 +109,18 @@ class SaleController extends Controller
         $sale->load(['creator', 'items.product', 'items.service', 'items.employee']);
 
         return view('sales.show', compact('sale'));
+    }
+
+    public function destroy(Request $request, Sale $sale, SaleService $saleService): RedirectResponse
+    {
+        try {
+            $saleService->deleteSale($sale, $request->user()->id);
+        } catch (ValidationException $exception) {
+            return redirect()->route('sales.index')->with('error', $exception->validator->errors()->first());
+        }
+
+        return redirect()->route('sales.index')
+            ->with('success', 'Sale permanently deleted. Its stock changes and financial effects have been reversed.');
     }
 
     /**

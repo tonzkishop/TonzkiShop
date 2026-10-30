@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\Employee;
+use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Service;
 use App\Models\StoreSetting;
 use App\Models\User;
+use App\Services\ReportService;
+use App\Services\SaleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Js;
 use Tests\TestCase;
@@ -16,6 +19,104 @@ use Tests\TestCase;
 class SaleTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_deleting_a_sale_reverses_its_stock_and_financial_effects_once(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::factory()->create(['quantity' => 10, 'price' => 100]);
+        $service = app(SaleService::class);
+        $sale = $service->createSale(['items' => [['product_id' => $product->id, 'quantity' => 2]]], $user->id);
+        $other = $service->createSale(['items' => [['product_id' => $product->id, 'quantity' => 1]]], $user->id);
+        $this->actingAs($user);
+        $this->get(route('sales.index'))->assertSee('aria-label="Delete '.$sale->order_number.'"', false);
+
+        $this->delete(route('sales.destroy', $sale))->assertRedirect(route('sales.index'))->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('sales', ['id' => $sale->id]);
+        $this->assertDatabaseMissing('sale_items', ['sale_id' => $sale->id]);
+        $this->assertDatabaseMissing('inventory_movements', ['reference_type' => Sale::class, 'reference_id' => $sale->id]);
+        $this->assertSame(9, $product->fresh()->quantity);
+        $this->assertDatabaseHas('sales', ['id' => $other->id]);
+        $this->assertEqualsWithDelta((float) $other->total, app(ReportService::class)->salesReport()['net_revenue'], 0.001);
+        $this->delete(route('sales.destroy', $sale))->assertNotFound();
+        $this->assertSame(9, $product->fresh()->quantity);
+    }
+
+    public function test_deleting_an_exchange_reverses_both_recorded_stock_changes(): void
+    {
+        $user = User::factory()->create();
+        $returned = Product::factory()->create(['quantity' => 3]);
+        $replacement = Product::factory()->create(['quantity' => 8]);
+        $exchange = app(SaleService::class)->createReturn([
+            'type' => 'exchange', 'product_id' => $returned->id, 'exchange_product_id' => $replacement->id,
+            'quantity' => 2, 'reason' => 'change_of_mind', 'purchase_date' => now()->toDateString(),
+        ], $user->id);
+
+        $this->actingAs($user)->delete(route('sales.destroy', $exchange))->assertSessionHas('success');
+
+        $this->assertSame(3, $returned->fresh()->quantity);
+        $this->assertSame(8, $replacement->fresh()->quantity);
+        $this->assertDatabaseMissing('sales', ['id' => $exchange->id]);
+    }
+
+    public function test_deleting_a_defective_return_does_not_change_stock(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::factory()->create(['quantity' => 4]);
+        $return = app(SaleService::class)->createReturn([
+            'type' => 'return', 'product_id' => $product->id, 'quantity' => 2,
+            'reason' => 'defect', 'purchase_date' => now()->toDateString(),
+        ], $user->id);
+
+        $this->actingAs($user)->delete(route('sales.destroy', $return))->assertSessionHas('success');
+
+        $this->assertSame(4, $product->fresh()->quantity);
+        $this->assertSame(0, InventoryMovement::count());
+        $this->assertDatabaseMissing('sales', ['id' => $return->id]);
+        $this->assertEqualsWithDelta(0, app(ReportService::class)->salesReport()['net_revenue'], 0.001);
+    }
+
+    public function test_deletion_is_blocked_if_reversing_a_return_would_make_stock_negative(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::factory()->create(['name' => 'Brake pad', 'quantity' => 0]);
+        $service = app(SaleService::class);
+        $return = $service->createReturn([
+            'type' => 'return', 'product_id' => $product->id, 'quantity' => 2,
+            'reason' => 'change_of_mind', 'purchase_date' => now()->toDateString(),
+        ], $user->id);
+        $service->createSale(['items' => [['product_id' => $product->id, 'quantity' => 2]]], $user->id);
+        $before = app(ReportService::class)->salesReport()['net_revenue'];
+
+        $this->actingAs($user)->delete(route('sales.destroy', $return))
+            ->assertSessionHas('error', 'Cannot delete this transaction: reversing it would make stock negative for Brake pad.');
+
+        $this->assertDatabaseHas('sales', ['id' => $return->id]);
+        $this->assertDatabaseHas('sale_items', ['sale_id' => $return->id]);
+        $this->assertDatabaseHas('inventory_movements', ['reference_type' => Sale::class, 'reference_id' => $return->id]);
+        $this->assertSame(0, $product->fresh()->quantity);
+        $this->assertEqualsWithDelta($before, app(ReportService::class)->salesReport()['net_revenue'], 0.001);
+    }
+
+    public function test_deleting_service_only_sales_removes_the_commission_entry(): void
+    {
+        $sale = Sale::factory()->create();
+        $item = SaleItem::factory()->for($sale)->create(['product_id' => null, 'service_id' => Service::factory(), 'commission' => 50]);
+
+        $this->actingAs(User::factory()->create())->delete(route('sales.destroy', $sale))->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('sale_items', ['id' => $item->id]);
+        $this->assertDatabaseMissing('sales', ['id' => $sale->id]);
+    }
+
+    public function test_guests_cannot_delete_sales(): void
+    {
+        $sale = Sale::factory()->create();
+
+        $this->delete(route('sales.destroy', $sale))->assertRedirect(route('login'));
+
+        $this->assertDatabaseHas('sales', ['id' => $sale->id]);
+    }
 
     public function test_new_sale_page_ships_its_cart_script(): void
     {
