@@ -1,6 +1,6 @@
 {{-- Drawer below lg (slides in over the content), permanent column at lg+ --}}
 <aside class="w-64 t-sidebar flex flex-col shrink-0 border-r t-sidebar-drawer
-              fixed inset-y-0 left-0 z-50 lg:static lg:z-auto lg:h-full"
+              fixed inset-y-0 left-0 z-50 h-dvh min-h-0 lg:static lg:z-auto lg:h-full"
        :class="sidebarOpen ? 'is-open' : ''">
     <!-- Logo -->
     {{-- Logo banner: same height as a full-width banner (~110px) but narrower; object-fill squeezes it to fit --}}
@@ -18,7 +18,7 @@
     </div>
 
     <!-- Nav Links -->
-    <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
+    <nav class="flex-1 min-h-0 px-4 py-6 space-y-1.5 overflow-y-auto overscroll-contain">
         <a href="{{ route('dashboard') }}" @click="sidebarOpen = false" class="t-tap flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150 t-sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
             <svg class="w-5 h-5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />

@@ -19,7 +19,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 {{-- sidebarOpen drives the mobile/tablet drawer; the sidebar is permanent at lg+ --}}
-<body class="font-sans antialiased themed flex h-screen overflow-hidden"
+<body class="font-sans antialiased themed flex min-h-dvh lg:h-dvh lg:overflow-hidden"
       x-data="{ sidebarOpen: false }"
       @keydown.escape.window="sidebarOpen = false"
       :class="sidebarOpen ? 'overflow-hidden' : ''">
@@ -43,13 +43,13 @@
     @include('layouts.sidebar')
 
     <!-- Main Content -->
-    <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+    <div class="flex-1 flex flex-col min-w-0 min-h-dvh lg:h-dvh lg:min-h-0 lg:overflow-hidden">
 
         <!-- Header -->
         @include('layouts.header')
 
         <!-- Page Content -->
-        <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main class="flex-1 min-w-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:min-h-0 lg:overflow-y-auto lg:p-8">
             <!-- Global Flash Messages -->
             @if (session('success'))
                 <div class="mb-4 t-success-bg border px-4 py-3 rounded-lg relative" role="alert">
