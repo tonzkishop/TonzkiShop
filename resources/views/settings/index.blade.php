@@ -1,5 +1,9 @@
 <x-app-layout>
-    <x-page-header title="Settings" subtitle="Store details, regional preferences, and how the app looks." />
+    <x-page-header title="Settings" subtitle="Store details, regional preferences, and how the app looks.">
+        @can('create-user')
+            <x-button :href="route('register')">Create account</x-button>
+        @endcan
+    </x-page-header>
 
     @php
         $section = 'grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-8 py-6 sm:py-8 border-b t-border first:pt-0';

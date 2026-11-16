@@ -1,52 +1,37 @@
-<x-guest-layout>
-    <form method="POST" action="{{ route('register') }}">
-        @csrf
+<x-app-layout>
+    <x-page-header title="Create account" :back="route('settings.index')" back-label="Settings" />
 
-        <!-- Name -->
-        <div>
-            <x-input-label for="name" :value="__('Name')" />
-            <x-text-input id="name" class="block mt-1 w-full" type="text" name="name" :value="old('name')" required autofocus autocomplete="name" />
-            <x-input-error :messages="$errors->get('name')" class="mt-2" />
-        </div>
+    <x-card class="max-w-xl">
+        <form method="POST" action="{{ route('register.store') }}" class="space-y-5">
+            @csrf
 
-        <!-- Email Address -->
-        <div class="mt-4">
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
-        </div>
+            <x-field label="Name" for="name" :required="true">
+                <input id="name" class="t-input t-control" type="text" name="name" value="{{ old('name') }}" maxlength="255" required autofocus>
+            </x-field>
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
+            <x-field label="Email" for="email" :required="true" hint="Use an email this person can access for password recovery.">
+                <input id="email" class="t-input t-control" type="email" name="email" value="{{ old('email') }}" maxlength="255" required>
+            </x-field>
 
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="new-password" />
+            <x-field label="Role" for="role" :required="true">
+                <select id="role" name="role" class="t-input t-control" required>
+                    @foreach ($roles as $value => $label)
+                        <option value="{{ $value }}" @selected(old('role', 'staff') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </x-field>
 
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
-        </div>
+            <x-field label="Password" for="password" :required="true">
+                <input id="password" class="t-input t-control" type="password" name="password" required autocomplete="new-password">
+            </x-field>
 
-        <!-- Confirm Password -->
-        <div class="mt-4">
-            <x-input-label for="password_confirmation" :value="__('Confirm Password')" />
+            <x-field label="Confirm password" for="password_confirmation" :required="true">
+                <input id="password_confirmation" class="t-input t-control" type="password" name="password_confirmation" required autocomplete="new-password">
+            </x-field>
 
-            <x-text-input id="password_confirmation" class="block mt-1 w-full"
-                            type="password"
-                            name="password_confirmation" required autocomplete="new-password" />
-
-            <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
-        </div>
-
-        <div class="flex items-center justify-end mt-4">
-            <a class="underline text-sm t-text-secondary hover:text-[var(--color-text-primary)] rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--color-accent)]" href="{{ route('login') }}">
-                {{ __('Already registered?') }}
-            </a>
-
-            <x-primary-button class="ms-4">
-                {{ __('Register') }}
-            </x-primary-button>
-        </div>
-    </form>
-</x-guest-layout>
+            <div class="flex justify-end">
+                <x-button type="submit">Create account</x-button>
+            </div>
+        </form>
+    </x-card>
+</x-app-layout>

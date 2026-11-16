@@ -14,6 +14,11 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const ROLES = [
+        'staff' => 'Staff',
+        'admin' => 'Admin',
+    ];
+
     /**
      * The attributes that are mass assignable.
      *
