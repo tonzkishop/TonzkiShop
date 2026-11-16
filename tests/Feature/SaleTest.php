@@ -269,6 +269,31 @@ class SaleTest extends TestCase
             ->assertDontSee(route('sales.show', $old), false);
     }
 
+    public function test_return_and_exchange_tabs_filter_transactions_and_exports_by_type(): void
+    {
+        $user = User::factory()->create();
+        $sale = Sale::factory()->create(['created_by' => $user->id]);
+        $return = Sale::factory()->create(['type' => 'return', 'created_by' => $user->id]);
+        $exchange = Sale::factory()->create(['type' => 'exchange', 'created_by' => $user->id]);
+
+        foreach (['return' => [$return, $exchange], 'exchange' => [$exchange, $return]] as $type => [$matching, $other]) {
+            $this->actingAs($user)->get(route('sales.index', ['status' => $type]))
+                ->assertOk()
+                ->assertSee(route('sales.show', $matching), false)
+                ->assertDontSee(route('sales.show', $other), false)
+                ->assertDontSee(route('sales.show', $sale), false)
+                ->assertDontSee('status=pending', false)
+                ->assertDontSee('status=cancelled', false)
+                ->assertViewHas('counts', ['all' => 3, 'completed' => 3, 'return' => 1, 'exchange' => 1]);
+
+            $csv = $this->get(route('sales.export', ['status' => $type]))->streamedContent();
+
+            $this->assertStringContainsString($matching->order_number, $csv);
+            $this->assertStringNotContainsString($other->order_number, $csv);
+            $this->assertStringNotContainsString($sale->order_number, $csv);
+        }
+    }
+
     public function test_sales_export_is_an_excel_ready_csv_limited_to_the_date_range(): void
     {
         $user = User::factory()->create();

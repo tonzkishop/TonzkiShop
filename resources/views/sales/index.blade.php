@@ -19,7 +19,7 @@
 
     <!-- Status tabs (keep the other filters) -->
     <nav class="t-tabs mb-5" aria-label="Order status">
-        @foreach (['all' => 'All orders', 'completed' => 'Completed', 'pending' => 'Pending', 'cancelled' => 'Cancelled'] as $key => $label)
+        @foreach (['all' => 'All orders', 'completed' => 'Completed', 'return' => 'Return', 'exchange' => 'Exchange'] as $key => $label)
             <x-tab :href="route('sales.index', array_filter(array_merge($filters, ['status' => $key === 'all' ? null : $key])))" :active="$currentStatus === $key" :count="$counts[$key]">{{ $label }}</x-tab>
         @endforeach
     </nav>

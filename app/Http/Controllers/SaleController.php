@@ -33,8 +33,8 @@ class SaleController extends Controller
         $counts = [
             'all' => Sale::count(),
             'completed' => Sale::where('status', 'completed')->count(),
-            'pending' => Sale::where('status', 'pending')->count(),
-            'cancelled' => Sale::where('status', 'cancelled')->count(),
+            'return' => Sale::where('type', 'return')->count(),
+            'exchange' => Sale::where('type', 'exchange')->count(),
         ];
 
         return view('sales.index', compact('sales', 'counts'));
@@ -192,7 +192,7 @@ class SaleController extends Controller
         }
 
         if ($status = $request->query('status')) {
-            $query->where('status', $status);
+            $query->where(in_array($status, ['return', 'exchange'], true) ? 'type' : 'status', $status);
         }
 
         if ($from = $this->date($request->query('from'))) {
