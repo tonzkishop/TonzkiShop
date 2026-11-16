@@ -31,7 +31,8 @@ class StoreSaleRequest extends FormRequest
             'items.*.quantity' => 'required|integer|min:1',
 
             'services' => 'required_without:items|array',
-            'services.*.service_id' => 'required|exists:services,id',
+            'services.*.service_id' => 'nullable|exists:services,id',
+            'services.*.description' => 'nullable|string|max:255',
             'services.*.employee_id' => 'nullable|exists:employees,id',
             'services.*.quantity' => 'nullable|integer|min:1',
             'services.*.price' => 'required|numeric|min:0',

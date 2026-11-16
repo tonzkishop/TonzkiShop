@@ -25,7 +25,7 @@ class SaleController extends Controller
     {
         $sales = $this->filtered($request)
             ->with('creator')
-            ->withCount(['items as service_count' => fn ($q) => $q->whereNotNull('service_id')])
+            ->withCount(['items as service_count' => fn ($q) => $q->labor()])
             ->orderBy('created_at', 'desc')
             ->paginate(10)
             ->withQueryString();
@@ -161,7 +161,7 @@ class SaleController extends Controller
                     $sale->customer_phone,
                     ucfirst($sale->status),
                     $sale->items->whereNotNull('product_id')->sum('quantity'),
-                    $sale->items->whereNotNull('service_id')->sum('quantity'),
+                    $sale->items->filter(fn (SaleItem $item) => $item->isService())->sum('quantity'),
                     number_format((float) $sale->subtotal, 2, '.', ''),
                     rtrim(rtrim(number_format($sale->tax_rate * 100, 2, '.', ''), '0'), '.').'%',
                     number_format((float) $sale->tax_amount, 2, '.', ''),

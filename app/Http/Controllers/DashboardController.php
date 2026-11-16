@@ -35,7 +35,7 @@ class DashboardController extends Controller
         $commissionEmployees = Employee::where('is_active', true)->where('pay_type', 'commission')->count();
 
         // Labor (services) billed on completed sales this month
-        $laborThisMonth = (float) SaleItem::whereNotNull('service_id')
+        $laborThisMonth = (float) SaleItem::labor()
             ->whereHas('sale', fn ($q) => $q->where('status', 'completed')->whereBetween('created_at', [$thisMonth, now()]))
             ->sum('subtotal');
 

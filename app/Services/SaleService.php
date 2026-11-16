@@ -108,22 +108,23 @@ class SaleService
             $services = Service::whereIn('id', collect($serviceItems)->pluck('service_id'))->get()->keyBy('id');
 
             foreach ($serviceItems as $serviceData) {
-                $service = $services->get($serviceData['service_id']);
+                $serviceId = $serviceData['service_id'] ?? null;
+                $service = $serviceId ? $services->get($serviceId) : null;
 
-                if (! $service) {
-                    throw new Exception("Service ID {$serviceData['service_id']} not found.");
+                if ($serviceId && ! $service) {
+                    throw new Exception("Service ID {$serviceId} not found.");
                 }
 
                 $quantity = (int) ($serviceData['quantity'] ?? 1);
-                $price = (float) ($serviceData['price'] ?? $service->price);
-                $commission = (float) ($serviceData['commission'] ?? $service->default_commission);
+                $price = (float) ($serviceData['price'] ?? $service?->price ?? 0);
+                $commission = (float) ($serviceData['commission'] ?? $service?->default_commission ?? 0);
                 $lineTotal = $price * $quantity;
                 $subtotal += $lineTotal;
 
                 $lines[] = [
-                    'service_id' => $service->id,
+                    'service_id' => $service?->id,
                     'employee_id' => $serviceData['employee_id'] ?? null,
-                    'description' => $service->name,
+                    'description' => $service?->name ?? $this->clean($serviceData['description'] ?? null) ?? 'Labor',
                     'quantity' => $quantity,
                     'unit_price' => $price,
                     // The commission paid out is this job's labor cost, so profit reflects it

@@ -39,7 +39,6 @@ class ReportService
         $grossProfit = $saleIds->isEmpty() ? 0.0 : (float) SaleItem::whereIn('sale_id', $saleIds)
             ->sum(DB::raw('quantity * (unit_price - unit_cost)'));
 
-
         // Sales by category (within the same completed / date-filtered sales)
         $salesByCategory = [];
 
@@ -75,7 +74,7 @@ class ReportService
             ->all();
 
         $laborRevenue = $saleIds->isEmpty() ? 0.0 : (float) SaleItem::whereIn('sale_id', $saleIds)
-            ->whereNotNull('service_id')->sum('subtotal');
+            ->labor()->sum('subtotal');
 
         return [
             'net_revenue' => $netRevenue,
@@ -235,7 +234,7 @@ class ReportService
     public function laborReport(?string $startDate = null, ?string $endDate = null): array
     {
         $jobs = SaleItem::query()
-            ->whereNotNull('service_id')
+            ->labor()
             ->whereHas('sale', function ($q) use ($startDate, $endDate) {
                 $q->where('status', 'completed');
                 if ($startDate) {
@@ -247,13 +246,13 @@ class ReportService
             });
 
         $topServices = (clone $jobs)
-            ->selectRaw('service_id, MAX(description) as name, SUM(quantity) as jobs, SUM(subtotal) as revenue, SUM(commission) as commission')
-            ->groupBy('service_id')
+            ->selectRaw('service_id, MAX(description) as description, SUM(quantity) as jobs, SUM(subtotal) as revenue, SUM(commission) as commission')
+            ->groupBy('service_id', 'description')
             ->orderByDesc('revenue')
             ->limit(10)
             ->get()
             ->map(fn ($row) => [
-                'name' => $row->name,
+                'name' => $row->description ?? 'Labor',
                 'jobs' => (int) $row->jobs,
                 'revenue' => (float) $row->revenue,
                 'commission' => (float) $row->commission,

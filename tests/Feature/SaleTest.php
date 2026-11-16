@@ -225,6 +225,70 @@ class SaleTest extends TestCase
         $this->assertSame(1, Sale::count());
     }
 
+    public function test_labor_can_be_sold_without_a_saved_service(): void
+    {
+        $user = User::factory()->create();
+        StoreSetting::getSettings()->update(['tax_rate' => 0.12]);
+
+        $this->actingAs($user)->get(route('sales.create'))
+            ->assertOk()->assertSee('Add labor')->assertSee('Labor charge');
+
+        $this->post(route('sales.store'), [
+            'services' => [['service_id' => '', 'price' => 250, 'commission' => 0]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $sale = Sale::firstOrFail();
+        $item = $sale->items()->firstOrFail();
+        $this->assertNull($item->service_id);
+        $this->assertNull($item->product_id);
+        $this->assertSame('Labor', $item->description);
+        $this->assertSame('280.00', $sale->total);
+        $this->assertSame(0, Service::count());
+        $this->assertSame(0, InventoryMovement::count());
+        $this->get(route('sales.show', $sale))->assertOk()->assertSee('Labor');
+        $this->get(route('sales.index'))->assertViewHas('sales', fn ($sales) => $sales->first()->service_count === 1);
+        $this->assertSame(250.0, app(ReportService::class)->salesReport()['labor_revenue']);
+        $this->assertSame(250.0, app(ReportService::class)->laborReport()['labor_revenue']);
+
+        $rows = array_map('str_getcsv', explode("\n", trim($this->get(route('sales.export'))->streamedContent())));
+        $this->assertSame('1', $rows[1][9]);
+    }
+
+    public function test_custom_labor_can_accompany_parts_and_record_employee_commission(): void
+    {
+        $user = User::factory()->create();
+        $employee = Employee::factory()->commission()->create();
+        $product = Product::factory()->create(['price' => 100, 'quantity' => 3]);
+        StoreSetting::getSettings()->update(['tax_rate' => 0]);
+
+        $this->actingAs($user)->post(route('sales.store'), [
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+            'services' => [['description' => 'Chain adjustment', 'price' => 150, 'commission' => 50, 'employee_id' => $employee->id]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $sale = Sale::firstOrFail();
+        $this->assertSame('250.00', $sale->total);
+        $this->assertSame(2, $product->fresh()->quantity);
+        $this->assertDatabaseHas('sale_items', ['sale_id' => $sale->id, 'description' => 'Chain adjustment', 'employee_id' => $employee->id, 'commission' => 50, 'unit_cost' => 50]);
+        $report = app(ReportService::class)->laborReport();
+        $this->assertSame(50.0, $report['commission']);
+        $this->assertSame('Chain adjustment', $report['top_services'][0]['name']);
+        $this->assertSame($employee->id, $report['by_employee'][0]['id']);
+    }
+
+    public function test_custom_labor_rejects_missing_or_negative_prices_and_invalid_services(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        foreach ([['commission' => 0], ['price' => -1, 'commission' => 0]] as $labor) {
+            $this->post(route('sales.store'), ['services' => [$labor]])->assertSessionHasErrors('services.0.price');
+        }
+
+        $this->post(route('sales.store'), ['services' => [['service_id' => 999, 'price' => 100, 'commission' => 0]]])
+            ->assertSessionHasErrors('services.0.service_id');
+        $this->assertSame(0, Sale::count());
+    }
+
     public function test_receipt_shows_real_order_details_only(): void
     {
         $user = User::factory()->create(['name' => 'Rhea Santos']);
@@ -280,8 +344,7 @@ class SaleTest extends TestCase
             $this->actingAs($user)->get(route('sales.index', ['status' => $type]))
                 ->assertOk()
                 ->assertSee(route('sales.show', $matching), false)
-                ->assertDontSee(route('sales.show', $other), false)
-                ->assertDontSee(route('sales.show', $sale), false)
+                ->assertViewHas('sales', fn ($sales) => $sales->getCollection()->modelKeys() === [$matching->id])
                 ->assertDontSee('status=pending', false)
                 ->assertDontSee('status=cancelled', false)
                 ->assertViewHas('counts', ['all' => 3, 'completed' => 3, 'return' => 1, 'exchange' => 1]);

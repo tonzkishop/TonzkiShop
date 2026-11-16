@@ -117,11 +117,11 @@
                             <a href="{{ route('services.index') }}" class="text-sm font-medium t-link">Manage services</a>
                         </x-slot>
 
-                        @if ($services->isEmpty())
-                            <p class="px-4 sm:px-6 py-6 text-sm t-text-muted">
-                                No services set up yet. <a href="{{ route('services.create') }}" class="t-link font-medium">Add your first service</a> to charge labor here.
-                            </p>
-                        @else
+                        <div class="px-4 sm:px-6 py-4 border-b t-border-light">
+                            <x-button variant="secondary" x-on:click="addLabor()">Add labor</x-button>
+                            <p class="t-field-hint">Enter a labor charge directly. No saved service needed.</p>
+                        </div>
+                        @if ($services->isNotEmpty())
                             <div class="flex flex-col sm:flex-row gap-2 px-4 sm:px-6 py-4 border-b t-border-light">
                                 <label for="service_picker" class="sr-only">Service to add</label>
                                 <select id="service_picker" x-model="servicePick" class="t-input t-control flex-1">
@@ -135,52 +135,57 @@
                                     Add service
                                 </x-button>
                             </div>
-
-                            <p x-show="labor.length === 0" class="px-4 sm:px-6 py-6 text-sm t-text-muted">No labor on this sale.</p>
-
-                            <ul x-show="labor.length > 0" style="display: none;" class="divide-y divide-[var(--color-border-light)]">
-                                <template x-for="(job, index) in labor" :key="job.key">
-                                    <li class="px-4 sm:px-6 py-4">
-                                        <input type="hidden" :name="'services['+index+'][service_id]'" :value="job.service_id">
-                                        <input type="hidden" :name="'services['+index+'][quantity]'" value="1">
-
-                                        <div class="flex items-start justify-between gap-3">
-                                            <div class="font-medium t-text-heading" x-text="job.name"></div>
-                                            <button type="button" @click="removeService(job.key)" class="p-1.5 -mt-1 rounded-lg t-text-muted hover:text-[var(--color-danger)] hover:bg-[var(--color-bg-hover)] transition-colors" :aria-label="'Remove ' + job.name">
-                                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                                            </button>
-                                        </div>
-
-                                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                            <div>
-                                                <label class="t-field-label" :for="'job_employee_' + job.key">Done by</label>
-                                                <select :id="'job_employee_' + job.key" :name="'services['+index+'][employee_id]'" x-model="job.employee_id" class="t-input t-control">
-                                                    <option value="">Not assigned</option>
-                                                    @foreach ($employees as $employee)
-                                                        <option value="{{ $employee->id }}">{{ $employee->name }}{{ $employee->position ? ' · '.$employee->position : '' }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label class="t-field-label" :for="'job_price_' + job.key">Labor charge</label>
-                                                <div class="relative">
-                                                    <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-sm t-text-muted">@currency</span>
-                                                    <input :id="'job_price_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][price]'" x-model.number="job.price" class="t-input t-control t-control-icon tabular-nums" required>
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <label class="t-field-label" :for="'job_commission_' + job.key">Commission</label>
-                                                <div class="relative">
-                                                    <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-sm t-text-muted">@currency</span>
-                                                    <input :id="'job_commission_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][commission]'" x-model.number="job.commission" class="t-input t-control t-control-icon tabular-nums" required>
-                                                </div>
-                                                <p class="t-field-hint">Paid to the employee for this job.</p>
-                                            </div>
-                                        </div>
-                                    </li>
-                                </template>
-                            </ul>
                         @endif
+
+                        <p x-show="labor.length === 0" class="px-4 sm:px-6 py-6 text-sm t-text-muted">No labor on this sale.</p>
+
+                        <ul x-show="labor.length > 0" style="display: none;" class="divide-y divide-[var(--color-border-light)]">
+                            <template x-for="(job, index) in labor" :key="job.key">
+                                <li class="px-4 sm:px-6 py-4">
+                                    <input type="hidden" :name="'services['+index+'][service_id]'" :value="job.service_id">
+                                    <input type="hidden" :name="'services['+index+'][quantity]'" value="1">
+
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="font-medium t-text-heading" x-text="job.name"></div>
+                                        <button type="button" @click="removeService(job.key)" class="p-1.5 -mt-1 rounded-lg t-text-muted hover:text-[var(--color-danger)] hover:bg-[var(--color-bg-hover)] transition-colors" :aria-label="'Remove ' + job.name">
+                                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                                        </button>
+                                    </div>
+
+                                    <div x-show="! job.service_id" class="mt-3">
+                                        <label class="t-field-label" :for="'job_description_' + job.key">Labor description (optional)</label>
+                                        <input :id="'job_description_' + job.key" type="text" maxlength="255" :name="'services['+index+'][description]'" x-model="job.description" placeholder="Labor" class="t-input t-control">
+                                    </div>
+
+                                    <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div>
+                                            <label class="t-field-label" :for="'job_employee_' + job.key">Done by</label>
+                                            <select :id="'job_employee_' + job.key" :name="'services['+index+'][employee_id]'" x-model="job.employee_id" class="t-input t-control">
+                                                <option value="">Not assigned</option>
+                                                @foreach ($employees as $employee)
+                                                    <option value="{{ $employee->id }}">{{ $employee->name }}{{ $employee->position ? ' · '.$employee->position : '' }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="t-field-label" :for="'job_price_' + job.key">Labor charge</label>
+                                            <div class="relative">
+                                                <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-sm t-text-muted">@currency</span>
+                                                <input :id="'job_price_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][price]'" x-model.number="job.price" class="t-input t-control t-control-icon tabular-nums" required>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label class="t-field-label" :for="'job_commission_' + job.key">Commission</label>
+                                            <div class="relative">
+                                                <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-sm t-text-muted">@currency</span>
+                                                <input :id="'job_commission_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][commission]'" x-model.number="job.commission" class="t-input t-control t-control-icon tabular-nums" required>
+                                            </div>
+                                            <p class="t-field-hint">Paid to the employee for this job.</p>
+                                        </div>
+                                    </div>
+                                </li>
+                            </template>
+                        </ul>
                     </x-card>
                 </div>
 
@@ -385,6 +390,18 @@
                     }
                 },
 
+                addLabor() {
+                    this.labor.push({
+                        key: this.nextKey++,
+                        service_id: '',
+                        name: 'Labor',
+                        description: '',
+                        price: '',
+                        commission: 0,
+                        employee_id: '',
+                    });
+                },
+
                 // A service can be added more than once (e.g. two tire installs), each with its own mechanic
                 addService() {
                     const service = SERVICES[this.servicePick];
@@ -394,6 +411,7 @@
                         key: this.nextKey++,
                         service_id: Number(this.servicePick),
                         name: service.name,
+                        description: '',
                         price: service.price,
                         commission: service.commission,
                         employee_id: '',

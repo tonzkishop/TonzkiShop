@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,6 +59,16 @@ class SaleItem extends Model
     public function isService(): bool
     {
         return $this->service_id !== null || ($this->product_id === null && $this->description !== null);
+    }
+
+    public function scopeLabor(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query): void {
+            $query->whereNotNull('service_id')
+                ->orWhere(function (Builder $query): void {
+                    $query->whereNull('product_id')->whereNotNull('description');
+                });
+        });
     }
 
     /**
