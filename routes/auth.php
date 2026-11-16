@@ -26,7 +26,15 @@ Route::middleware('guest')->group(function () {
         ->name('password.request');
 
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:10,1')
         ->name('password.email');
+
+    Route::get('reset-password/firebase', [NewPasswordController::class, 'createFromFirebase'])
+        ->name('password.firebase');
+
+    Route::post('reset-password/firebase', [NewPasswordController::class, 'storeFromFirebase'])
+        ->middleware('throttle:10,1')
+        ->name('password.firebase.store');
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
         ->name('password.reset');

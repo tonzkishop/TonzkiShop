@@ -29,14 +29,7 @@
 
         <!-- Password -->
         <div>
-            <div class="flex items-center justify-between">
-                <x-input-label for="password" :value="__('Password')" />
-                @if (Route::has('password.request'))
-                    <a class="text-sm font-medium t-link" href="{{ route('password.request') }}">
-                        {{ __('Forgot password?') }}
-                    </a>
-                @endif
-            </div>
+            <x-input-label for="password" :value="__('Password')" />
             <div class="relative mt-1">
                 <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center t-text-muted">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
@@ -52,6 +45,13 @@
                 </button>
             </div>
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
+            @if (Route::has('password.request'))
+                <div class="mt-2 flex justify-end">
+                    <a class="text-sm font-medium t-link" href="{{ route('password.request') }}">
+                        {{ __('Forgot password?') }}
+                    </a>
+                </div>
+            @endif
         </div>
 
         <!-- Remember Me -->

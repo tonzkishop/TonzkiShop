@@ -59,3 +59,8 @@ services:
         value: sync
       - key: FILESYSTEM_DISK
         value: local
+
+      # Enable Email/Password and Email link in Firebase Auth, and authorize the admin site's hostname.
+      # For existing services, add the Firebase project's Web API key in Render's Environment tab.
+      - key: FIREBASE_API_KEY
+        sync: false
