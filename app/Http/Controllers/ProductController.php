@@ -27,8 +27,14 @@ class ProductController extends Controller
 
         // Base query with the search / category / price filters applied.
         // Shared by the listing and the tab counts so the badges match the results.
-        $base = function (bool $active = true) use ($filters) {
+        $base = function (bool $active = true, bool $archived = false) use ($filters) {
             $query = Product::where('is_active', $active);
+
+            if ($archived) {
+                $query->whereNotNull('archived_at');
+            } else {
+                $query->whereNull('archived_at');
+            }
 
             if ($filters['search']) {
                 $search = $filters['search'];
@@ -63,10 +69,12 @@ class ProductController extends Controller
             };
         };
 
-        $listing = $applyTab($base($tab !== 'inactive')->with(['category', 'images']), $tab);
+        $listing = $applyTab($base(! in_array($tab, ['inactive', 'archived'], true), $tab === 'archived')->with(['category', 'images']), $tab);
 
         if ($tab === 'inactive') {
-            $listing->latest('updated_at')->orderByDesc('id');
+            $listing->withExists(['saleItems', 'inventoryMovements'])->latest('updated_at')->orderByDesc('id');
+        } elseif ($tab === 'archived') {
+            $listing->latest('archived_at')->orderByDesc('id');
         } else {
             $listing->orderBy('name');
         }
@@ -79,6 +87,7 @@ class ProductController extends Controller
             'low_stock' => $applyTab($base(), 'low_stock')->count(),
             'out_of_stock' => $applyTab($base(), 'out_of_stock')->count(),
             'inactive' => $base(false)->count(),
+            'archived' => $base(false, true)->count(),
         ];
 
         $categories = Category::orderedForSelection()->get();
@@ -236,10 +245,40 @@ class ProductController extends Controller
 
     public function reactivate(Product $product): RedirectResponse
     {
-        $product->update(['is_active' => true, 'status' => 'active']);
+        $updated = Product::whereKey($product->id)->whereNull('archived_at')
+            ->update(['is_active' => true, 'status' => 'active']);
+
+        if (! $updated) {
+            return redirect()->route('inventory.index', ['tab' => 'archived'])
+                ->with('error', 'Restore an archived product before reactivating it.');
+        }
 
         return redirect()->route('inventory.show', $product)
             ->with('success', "{$product->name} is active again.");
+    }
+
+    public function archive(Product $product): RedirectResponse
+    {
+        $updated = Product::whereKey($product->id)->where('is_active', false)->whereNull('archived_at')
+            ->update(['archived_at' => now()]);
+
+        $redirect = redirect()->route('inventory.index', ['tab' => 'inactive']);
+
+        return $updated
+            ? $redirect->with('success', 'Product moved to Archived products. Its sales and stock history is preserved.')
+            : $redirect->with('error', 'Only inactive products can be archived.');
+    }
+
+    public function restore(Product $product): RedirectResponse
+    {
+        $updated = Product::whereKey($product->id)->where('is_active', false)->whereNotNull('archived_at')
+            ->update(['archived_at' => null]);
+
+        $redirect = redirect()->route('inventory.index', ['tab' => 'inactive']);
+
+        return $updated
+            ? $redirect->with('success', 'Product restored to Inactive products.')
+            : $redirect->with('error', 'Only archived products can be restored.');
     }
 
     public function permanentlyDelete(Product $product): RedirectResponse
@@ -252,8 +291,13 @@ class ProductController extends Controller
                 return $redirect->with('error', 'Set the product to inactive before deleting it.');
             }
 
+            if ($product->archived_at !== null) {
+                return redirect()->route('inventory.index', ['tab' => 'archived'])
+                    ->with('error', 'Restore the product to Inactive products before deleting it.');
+            }
+
             if ($product->saleItems()->exists() || $product->inventoryMovements()->exists()) {
-                return $redirect->with('error', 'This product has sales or stock history and cannot be deleted. Keep it inactive to preserve those records.');
+                return $redirect->with('error', 'This product has sales or stock history. Archive it to remove it from Inactive products.');
             }
 
             $paths = $product->images()->pluck('storage_path')->all();

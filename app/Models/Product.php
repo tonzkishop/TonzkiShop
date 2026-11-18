@@ -33,6 +33,7 @@ class Product extends Model
             'quantity' => 'integer',
             'minimum_stock' => 'integer',
             'is_active' => 'boolean',
+            'archived_at' => 'datetime',
         ];
     }
 

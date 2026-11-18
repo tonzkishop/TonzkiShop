@@ -29,6 +29,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/product-photos/{filename}', ProductPhotoController::class);
     Route::delete('/inventory/{product}/permanent', [ProductController::class, 'permanentlyDelete'])->name('inventory.delete');
     Route::patch('/inventory/{product}/reactivate', [ProductController::class, 'reactivate'])->name('inventory.reactivate');
+    Route::patch('/inventory/{product}/archive', [ProductController::class, 'archive'])->name('inventory.archive');
+    Route::patch('/inventory/{product}/restore', [ProductController::class, 'restore'])->name('inventory.restore');
     Route::resource('inventory', ProductController::class)->parameters([
         'inventory' => 'product',
     ]);

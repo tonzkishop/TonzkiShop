@@ -26,7 +26,7 @@ class ReactivationTest extends TestCase
             ->assertDontSee($active->sku)
             ->assertSee(route('inventory.reactivate', $inactive), false)
             ->assertDontSee('href="'.route('inventory.show', $inactive).'"', false)
-            ->assertViewHas('counts', ['all' => 1, 'in_stock' => 1, 'low_stock' => 0, 'out_of_stock' => 0, 'inactive' => 1]);
+            ->assertViewHas('counts', ['all' => 1, 'in_stock' => 1, 'low_stock' => 0, 'out_of_stock' => 0, 'inactive' => 1, 'archived' => 0]);
 
         $this->get(route('inventory.index'))
             ->assertSee($active->sku)
@@ -50,7 +50,7 @@ class ReactivationTest extends TestCase
             ->assertDontSee($expensive->sku)
             ->assertDontSee($otherCategory->sku)
             ->assertDontSee($otherName->sku)
-            ->assertViewHas('counts', ['all' => 0, 'in_stock' => 0, 'low_stock' => 0, 'out_of_stock' => 0, 'inactive' => 1]);
+            ->assertViewHas('counts', ['all' => 0, 'in_stock' => 0, 'low_stock' => 0, 'out_of_stock' => 0, 'inactive' => 1, 'archived' => 0]);
     }
 
     public function test_inactive_product_can_be_reactivated_and_edited_again(): void

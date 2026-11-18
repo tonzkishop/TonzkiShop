@@ -18,6 +18,7 @@
             'low_stock' => 'Low stock',
             'out_of_stock' => 'Out of stock',
             'inactive' => 'Inactive products',
+            'archived' => 'Archived products',
         ] as $key => $label)
             <x-tab :href="route('inventory.index', array_merge($filterParams, ['tab' => $key]))" :active="$tab === $key" :count="$counts[$key]">{{ $label }}</x-tab>
         @endforeach
@@ -160,10 +161,18 @@
                                     </div>
                                     <div class="hidden sm:block text-xs t-text-muted mt-0.5">min {{ $product->minimum_stock }}</div>
                                 </td>
-                                <td data-label="Status"><x-status-badge :status="$product->is_active ? $product->stock_status : 'Inactive'" /></td>
+                                <td data-label="Status">
+                                    <x-status-badge :status="$product->is_active ? $product->stock_status : ($product->archived_at ? 'Archived' : 'Inactive')" />
+                                </td>
                                 <td data-label="Actions" class="text-right">
                                     @if ($product->is_active)
                                         <x-button variant="secondary" size="sm" :href="route('inventory.edit', $product)" :aria-label="'Edit '.$product->name">Edit</x-button>
+                                    @elseif ($product->archived_at)
+                                        <form method="POST" action="{{ route('inventory.restore', $product) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <x-button type="submit" variant="secondary" size="sm" class="t-tap" :aria-label="'Restore '.$product->name">Restore</x-button>
+                                        </form>
                                     @else
                                         <div class="flex flex-wrap items-center justify-end gap-2 md:flex-nowrap">
                                             <form method="POST" action="{{ route('inventory.reactivate', $product) }}">
@@ -171,11 +180,19 @@
                                                 @method('PATCH')
                                                 <x-button type="submit" variant="secondary" size="sm" class="t-tap text-[var(--color-accent-text)]!" :aria-label="'Reactivate '.$product->name">Reactivate</x-button>
                                             </form>
-                                            <form method="POST" action="{{ route('inventory.delete', $product) }}" onsubmit="return confirm('Permanently delete this product and its photos? This cannot be undone. Products with sales or stock history cannot be deleted.');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <x-button type="submit" variant="ghost" size="sm" class="t-tap text-[var(--color-danger)]! hover:bg-[var(--color-danger-bg)]!" :aria-label="'Delete '.$product->name">Delete</x-button>
-                                            </form>
+                                            @if ($product->sale_items_exists || $product->inventory_movements_exists)
+                                                <form method="POST" action="{{ route('inventory.archive', $product) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <x-button type="submit" variant="ghost" size="sm" class="t-tap" :aria-label="'Archive '.$product->name">Archive</x-button>
+                                                </form>
+                                            @else
+                                                <form method="POST" action="{{ route('inventory.delete', $product) }}" onsubmit="return confirm('Permanently delete this product and its photos? This cannot be undone.');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <x-button type="submit" variant="ghost" size="sm" class="t-tap text-[var(--color-danger)]! hover:bg-[var(--color-danger-bg)]!" :aria-label="'Delete '.$product->name">Delete</x-button>
+                                                </form>
+                                            @endif
                                         </div>
                                     @endif
                                 </td>

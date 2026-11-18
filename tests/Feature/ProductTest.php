@@ -65,7 +65,7 @@ class ProductTest extends TestCase
         $saleItem = SaleItem::factory()->for($product)->create();
 
         $this->actingAs(User::factory()->create())->delete(route('inventory.delete', $product))
-            ->assertSessionHas('error', 'This product has sales or stock history and cannot be deleted. Keep it inactive to preserve those records.');
+            ->assertSessionHas('error', 'This product has sales or stock history. Archive it to remove it from Inactive products.');
 
         $this->assertDatabaseHas('products', ['id' => $product->id]);
         $this->assertDatabaseHas('sale_items', ['id' => $saleItem->id, 'product_id' => $product->id]);
@@ -77,7 +77,7 @@ class ProductTest extends TestCase
         $movement = $product->inventoryMovements()->create(['type' => 'ADJUSTMENT', 'quantity' => 1, 'previous_quantity' => 0, 'new_quantity' => 1]);
 
         $this->actingAs(User::factory()->create())->delete(route('inventory.delete', $product))
-            ->assertSessionHas('error', 'This product has sales or stock history and cannot be deleted. Keep it inactive to preserve those records.');
+            ->assertSessionHas('error', 'This product has sales or stock history. Archive it to remove it from Inactive products.');
 
         $this->assertDatabaseHas('products', ['id' => $product->id]);
         $this->assertDatabaseHas('inventory_movements', ['id' => $movement->id]);
@@ -90,6 +90,44 @@ class ProductTest extends TestCase
         $this->delete(route('inventory.delete', $product))->assertRedirect(route('login'));
 
         $this->assertDatabaseHas('products', ['id' => $product->id]);
+    }
+
+    public function test_products_with_history_can_be_archived_and_restored_without_losing_records(): void
+    {
+        $product = Product::factory()->create(['is_active' => false, 'status' => 'inactive']);
+        $saleItem = SaleItem::factory()->for($product)->create();
+        $movement = $product->inventoryMovements()->create(['type' => 'ADJUSTMENT', 'quantity' => 1, 'previous_quantity' => 0, 'new_quantity' => 1]);
+        $inactive = route('inventory.index', ['tab' => 'inactive']);
+        $archived = route('inventory.index', ['tab' => 'archived']);
+
+        $this->actingAs(User::factory()->create())->get($inactive)
+            ->assertSee(route('inventory.archive', $product), false)
+            ->assertDontSee(route('inventory.delete', $product), false);
+
+        $this->patch(route('inventory.archive', $product))->assertRedirect($inactive);
+        $this->get($inactive)->assertDontSee($product->sku);
+        $this->get($archived)->assertSee($product->sku)->assertSee(route('inventory.restore', $product), false);
+
+        $this->assertDatabaseHas('sale_items', ['id' => $saleItem->id, 'product_id' => $product->id]);
+        $this->assertDatabaseHas('inventory_movements', ['id' => $movement->id, 'product_id' => $product->id]);
+
+        $this->patch(route('inventory.reactivate', $product))->assertRedirect($archived);
+        $this->assertFalse($product->fresh()->is_active);
+
+        $this->patch(route('inventory.restore', $product))->assertRedirect($inactive);
+        $this->get($inactive)->assertSee($product->sku);
+        $this->get($archived)->assertDontSee($product->sku);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'archived_at' => null, 'is_active' => false]);
+    }
+
+    public function test_active_products_cannot_be_archived(): void
+    {
+        $product = Product::factory()->create(['is_active' => true]);
+
+        $this->actingAs(User::factory()->create())->patch(route('inventory.archive', $product))
+            ->assertSessionHas('error', 'Only inactive products can be archived.');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'archived_at' => null, 'is_active' => true]);
     }
 
     public function test_photos_are_saved_when_creating_a_product(): void
