@@ -113,7 +113,7 @@
                             <th scope="col" class="t-num">Price</th>
                             <th scope="col">Stock</th>
                             <th scope="col">Status</th>
-                            <th scope="col">Actions</th>
+                            <th scope="col" class="text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -161,20 +161,22 @@
                                     <div class="hidden sm:block text-xs t-text-muted mt-0.5">min {{ $product->minimum_stock }}</div>
                                 </td>
                                 <td data-label="Status"><x-status-badge :status="$product->is_active ? $product->stock_status : 'Inactive'" /></td>
-                                <td data-label="Actions">
+                                <td data-label="Actions" class="text-right">
                                     @if ($product->is_active)
                                         <x-button variant="secondary" size="sm" :href="route('inventory.edit', $product)" :aria-label="'Edit '.$product->name">Edit</x-button>
                                     @else
-                                        <form method="POST" action="{{ route('inventory.reactivate', $product) }}">
-                                            @csrf
-                                            @method('PATCH')
-                                            <x-button type="submit" variant="secondary" size="sm" :aria-label="'Reactivate '.$product->name">Reactivate</x-button>
-                                        </form>
-                                        <form method="POST" action="{{ route('inventory.delete', $product) }}" onsubmit="return confirm('Permanently delete this product and its photos? This cannot be undone. Products with sales or stock history cannot be deleted.');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <x-button type="submit" variant="danger" size="sm" :aria-label="'Delete '.$product->name">Delete</x-button>
-                                        </form>
+                                        <div class="flex flex-wrap items-center justify-end gap-2 md:flex-nowrap">
+                                            <form method="POST" action="{{ route('inventory.reactivate', $product) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <x-button type="submit" variant="secondary" size="sm" class="t-tap text-[var(--color-accent-text)]!" :aria-label="'Reactivate '.$product->name">Reactivate</x-button>
+                                            </form>
+                                            <form method="POST" action="{{ route('inventory.delete', $product) }}" onsubmit="return confirm('Permanently delete this product and its photos? This cannot be undone. Products with sales or stock history cannot be deleted.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <x-button type="submit" variant="ghost" size="sm" class="t-tap text-[var(--color-danger)]! hover:bg-[var(--color-danger-bg)]!" :aria-label="'Delete '.$product->name">Delete</x-button>
+                                            </form>
+                                        </div>
                                     @endif
                                 </td>
                             </tr>
