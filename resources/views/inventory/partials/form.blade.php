@@ -8,16 +8,7 @@
 @endphp
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6"
-     x-data="{
-        price: {{ (float) $value('price', 0) }},
-        cost: {{ (float) $value('cost', 0) }},
-        previews: [],
-        pick(event) {
-            this.previews.forEach(p => URL.revokeObjectURL(p.url));
-            this.previews = [...event.target.files].map(f => ({ name: f.name, url: URL.createObjectURL(f) }));
-        },
-        get margin() { return this.price > 0 ? (this.price - this.cost) / this.price * 100 : 0; },
-     }">
+     x-data="productPhotoCropper({{ (float) $value('price', 0) }}, {{ (float) $value('cost', 0) }})">
 
     <div class="lg:col-span-2 space-y-4 sm:space-y-6">
         <x-card title="Product information" description="What customers and staff see when looking up this part.">
@@ -130,16 +121,39 @@
                 <svg class="w-8 h-8 t-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                 <span class="text-sm font-medium t-link">{{ $editing ? 'Add more photos' : 'Choose photos' }}</span>
                 <span class="text-xs t-text-muted">PNG, JPG or WebP</span>
-                <input id="images" name="images[]" type="file" class="sr-only" multiple accept="image/*" @change="pick($event)">
+                <input id="images" type="file" class="sr-only" multiple accept="image/png,image/jpeg,image/webp" @change="pick($event)">
+                <input x-ref="photoFiles" name="images[]" type="file" hidden multiple>
             </label>
 
             <template x-if="previews.length">
                 <div class="grid grid-cols-3 gap-2 mt-3">
                     <template x-for="p in previews" :key="p.url">
-                        <img :src="p.url" :alt="p.name" class="aspect-square w-full rounded-md object-cover border t-border">
+                        <div>
+                            <button type="button" class="block w-full rounded-md focus-visible:outline-2 focus-visible:outline-offset-2" @click="openCrop(p)" :aria-label="'Crop ' + p.name">
+                                <img :src="p.url" :alt="p.name" class="aspect-square w-full rounded-md object-cover border t-border">
+                            </button>
+                            <div class="flex justify-between gap-2 mt-1 text-xs">
+                                <button type="button" class="t-link" @click="openCrop(p)">Crop</button>
+                                <button type="button" class="t-danger" @click="removePhoto(p)">Remove</button>
+                            </div>
+                        </div>
                     </template>
                 </div>
             </template>
+
+            <p x-show="error" x-text="error" class="mt-2 text-sm t-danger" role="alert"></p>
+
+            <dialog x-ref="cropDialog" @cancel.prevent="cancelCrop()" class="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border t-border t-card p-5 shadow-xl backdrop:bg-black/60" aria-labelledby="crop-photo-title">
+                <h2 id="crop-photo-title" class="text-lg font-semibold">Crop photo to square</h2>
+                <p class="mb-2 text-xs t-text-muted truncate" x-text="current?.source.name"></p>
+                <p x-show="!image && !error" class="py-8 text-center text-sm t-text-muted" role="status">Loading photo…</p>
+                <canvas x-show="image" x-ref="cropCanvas" width="512" height="512" class="w-full aspect-square rounded-lg border t-border bg-white touch-none cursor-grab active:cursor-grabbing" aria-label="Drag photo to position; scroll to zoom within the square crop frame" @wheel.prevent="zoomByScroll($event)" @pointerdown="startDrag($event)" @pointermove="drag($event)" @pointerup="dragging = null" @pointercancel="dragging = null" @lostpointercapture="dragging = null"></canvas>
+                <p x-show="error" x-text="error" class="mt-3 text-sm t-danger" role="alert"></p>
+                <div class="flex justify-end gap-3 mt-5">
+                    <x-button type="button" variant="secondary" @click="cancelCrop()" x-bind:disabled="busy">Cancel</x-button>
+                    <x-button type="button" @click="applyCrop()" x-bind:disabled="!image || busy"><span x-text="busy ? 'Saving…' : 'Use square crop'"></span></x-button>
+                </div>
+            </dialog>
 
             @error('images') <p class="mt-2 text-sm t-danger">{{ $message }}</p> @enderror
             @error('images.*') <p class="mt-2 text-sm t-danger">{{ $message }}</p> @enderror

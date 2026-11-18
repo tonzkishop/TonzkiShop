@@ -1,4 +1,7 @@
 import Alpine from 'alpinejs';
+import productPhotoCropper from './product-photo-cropper';
+
+Alpine.data('productPhotoCropper', productPhotoCropper);
 
 const THEME_KEY = 'tonzki_theme';
 const ACCENT_KEY = 'tonzki_accent';
