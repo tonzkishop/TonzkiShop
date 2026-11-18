@@ -97,9 +97,10 @@ class ProductTest extends TestCase
         Storage::fake('public');
         $user = User::factory()->create();
         $category = Category::factory()->create();
+        $primaryUpload = UploadedFile::fake()->image('a.jpg');
 
         $this->actingAs($user)->post(route('inventory.store'), $this->payload($category, [
-            'images' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
+            'images' => [$primaryUpload, UploadedFile::fake()->image('b.jpg')],
         ]))->assertRedirect();
 
         $product = Product::where('sku', 'DR-1')->firstOrFail();
@@ -107,13 +108,16 @@ class ProductTest extends TestCase
         // Uploads used to be silently discarded
         $this->assertSame(2, $product->images()->count());
         $this->assertSame(1, $product->images()->where('is_primary', true)->count());
-        foreach ($product->images as $image) {
-            Storage::disk('public')->assertExists($image->storage_path);
-        }
+        $this->assertDatabaseCount('product_image_files', 2);
+        Storage::disk('public')->assertMissing($product->primary_image->storage_path);
 
         $this->actingAs($user)->get(route('inventory.show', $product))
             ->assertOk()
             ->assertSee($product->primary_image->public_url, false);
+
+        $this->get($product->primary_image->public_url)->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertContent($primaryUpload->get());
     }
 
     public function test_editing_appends_photos_and_keeps_the_primary(): void
@@ -123,6 +127,7 @@ class ProductTest extends TestCase
         $category = Category::factory()->create();
         $product = Product::factory()->for($category)->create(['sku' => 'DR-1']);
         $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
+        Storage::disk('public')->put('products/old.jpg', 'old photo');
 
         $this->actingAs($user)->put(route('inventory.update', $product), $this->payload($category, [
             'images' => [UploadedFile::fake()->image('c.jpg')],
@@ -130,6 +135,21 @@ class ProductTest extends TestCase
 
         $this->assertSame(2, $product->images()->count());
         $this->assertSame('products/old.jpg', $product->fresh()->primary_image->storage_path);
+    }
+
+    public function test_a_new_upload_becomes_primary_when_the_old_photo_file_is_missing(): void
+    {
+        Storage::fake('public');
+        $product = Product::factory()->create(['sku' => 'DR-1']);
+        $old = $product->images()->create(['storage_path' => 'products/missing.jpg', 'url' => 'storage/products/missing.jpg', 'is_primary' => true]);
+
+        $this->actingAs(User::factory()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+            'images' => [UploadedFile::fake()->image('replacement.jpg')],
+        ]))->assertRedirect(route('inventory.show', $product));
+
+        $new = $product->fresh()->primary_image;
+        $this->assertNotSame($old->id, $new->id);
+        $this->get($new->public_url)->assertOk();
     }
 
     public function test_non_image_uploads_are_rejected(): void
@@ -185,7 +205,7 @@ class ProductTest extends TestCase
         ]))->assertRedirect(route('inventory.show', $product));
 
         $this->assertSame(1, $product->images()->where('is_primary', true)->count());
-        Storage::disk('public')->assertExists($product->fresh()->primary_image->storage_path);
+        $this->get($product->fresh()->primary_image->public_url)->assertOk();
     }
 
     public function test_replacing_a_primary_photo_in_the_same_save_sets_a_new_primary(): void
@@ -203,7 +223,7 @@ class ProductTest extends TestCase
         $this->assertSame(1, $product->images()->count());
         $this->assertSame(1, $product->images()->where('is_primary', true)->count());
         Storage::disk('public')->assertMissing($image->storage_path);
-        Storage::disk('public')->assertExists($product->fresh()->primary_image->storage_path);
+        $this->get($product->fresh()->primary_image->public_url)->assertOk();
     }
 
     public function test_photos_from_another_product_cannot_be_removed(): void

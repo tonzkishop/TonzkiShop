@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\ProductController as ApiProductController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductPhotoController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
@@ -25,6 +26,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/products/search', [ApiProductController::class, 'search'])->name('api.products.search');
 
     // Inventory
+    Route::get('/product-photos/{filename}', ProductPhotoController::class);
     Route::delete('/inventory/{product}/permanent', [ProductController::class, 'permanentlyDelete'])->name('inventory.delete');
     Route::patch('/inventory/{product}/reactivate', [ProductController::class, 'reactivate'])->name('inventory.reactivate');
     Route::resource('inventory', ProductController::class)->parameters([

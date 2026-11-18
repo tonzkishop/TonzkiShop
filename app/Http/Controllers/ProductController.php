@@ -111,8 +111,12 @@ class ProductController extends Controller
 
         $validated['is_active'] = $validated['status'] === 'active';
 
-        $product = Product::create(Arr::except($validated, 'images'));
-        $this->storeImages($request, $product);
+        $product = DB::transaction(function () use ($validated, $request): Product {
+            $product = Product::create(Arr::except($validated, 'images'));
+            $this->storeImages($request, $product);
+
+            return $product;
+        });
 
         return redirect()->route($product->is_active ? 'inventory.show' : 'inventory.index', $product->is_active ? $product : [])
             ->with('success', 'Product created successfully.');
@@ -169,28 +173,42 @@ class ProductController extends Controller
 
         $validated['is_active'] = $validated['status'] === 'active';
 
-        // Check if quantity changed to record inventory movement
-        if ($product->quantity != $validated['quantity']) {
-            $product->inventoryMovements()->create([
-                'type' => 'ADJUSTMENT',
-                'quantity' => $validated['quantity'] - $product->quantity,
-                'previous_quantity' => $product->quantity,
-                'new_quantity' => $validated['quantity'],
-                'created_by' => auth()->id(),
-            ]);
-        }
+        $product = DB::transaction(function () use ($product, $validated, $request): Product {
+            $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            abort_unless($product->is_active, 404);
 
-        $product->update(Arr::except($validated, ['images', 'remove_images']));
-        foreach ($product->images()->whereIn('id', $validated['remove_images'] ?? [])->get() as $image) {
-            Storage::disk('public')->delete($image->storage_path);
-            $image->delete();
-        }
+            if ($product->quantity != $validated['quantity']) {
+                $product->inventoryMovements()->create([
+                    'type' => 'ADJUSTMENT',
+                    'quantity' => $validated['quantity'] - $product->quantity,
+                    'previous_quantity' => $product->quantity,
+                    'new_quantity' => $validated['quantity'],
+                    'created_by' => auth()->id(),
+                ]);
+            }
 
-        if (! $product->images()->where('is_primary', true)->exists()) {
-            $product->images()->orderBy('id')->first()?->update(['is_primary' => true]);
-        }
+            $product->update(Arr::except($validated, ['images', 'remove_images']));
+            $legacyPaths = [];
+            foreach ($product->images()->whereIn('id', $validated['remove_images'] ?? [])->get() as $image) {
+                if (! $image->isStoredInDatabase()) {
+                    $legacyPaths[] = $image->storage_path;
+                }
 
-        $this->storeImages($request, $product);
+                $image->delete();
+            }
+
+            if (! $product->images()->where('is_primary', true)->exists()) {
+                $product->images()->orderBy('id')->first()?->update(['is_primary' => true]);
+            }
+
+            $this->storeImages($request, $product);
+
+            if ($legacyPaths !== []) {
+                DB::afterCommit(fn () => Storage::disk('public')->delete($legacyPaths));
+            }
+
+            return $product;
+        });
 
         return redirect()->route($product->is_active ? 'inventory.show' : 'inventory.index', $product->is_active ? $product : [])
             ->with('success', 'Product updated successfully.');
@@ -277,8 +295,7 @@ class ProductController extends Controller
     }
 
     /**
-     * Save uploaded photos to the public disk. The first photo becomes the
-     * primary image when the product doesn't have one yet.
+     * Store photo bytes in the shared database, separately from catalog metadata.
      */
     private function storeImages(Request $request, Product $product): void
     {
@@ -286,16 +303,29 @@ class ProductController extends Controller
             return;
         }
 
-        $hasPrimary = $product->images()->where('is_primary', true)->exists();
+        $primary = $product->images()->where('is_primary', true)->first();
+
+        if ($primary && ! $primary->isStoredInDatabase() && ! Storage::disk('public')->exists($primary->storage_path)) {
+            $primary->update(['is_primary' => false]);
+            $primary = null;
+        }
+
+        $hasPrimary = $primary !== null;
 
         foreach ($request->file('images') as $file) {
-            $path = $file->store('products', 'public');
+            $filename = $file->hashName();
 
-            $product->images()->create([
-                'storage_path' => $path,
-                'url' => 'storage/'.$path,
+            $image = $product->images()->create([
+                'storage_path' => 'products/'.$filename,
+                'url' => 'product-photos/'.$filename,
                 'alt_text' => $product->name,
                 'is_primary' => ! $hasPrimary,
+            ]);
+
+            DB::table('product_image_files')->insert([
+                'product_image_id' => $image->id,
+                'mime_type' => $file->getMimeType(),
+                'contents' => base64_encode($file->get()),
             ]);
 
             $hasPrimary = true;

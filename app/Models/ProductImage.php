@@ -25,13 +25,16 @@ class ProductImage extends Model
         ];
     }
 
-    /**
-     * Browser URL for the image on the public disk (requires `php artisan storage:link`).
-     * Built from the current request's host so it works on any port.
-     */
+    public function isStoredInDatabase(): bool
+    {
+        return str_starts_with($this->url, 'product-photos/');
+    }
+
     public function getPublicUrlAttribute(): string
     {
-        return asset('storage/'.$this->storage_path);
+        return $this->isStoredInDatabase()
+            ? url($this->url)
+            : asset('storage/'.$this->storage_path);
     }
 
     /**
