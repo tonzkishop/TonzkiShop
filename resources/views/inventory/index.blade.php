@@ -96,7 +96,7 @@
         @if ($products->isEmpty())
             @if (count($panelFilters) || request('search') || $tab !== 'all')
                 <x-empty-state title="No products match" description="Try a different search, tab, or filter.">
-                    <x-button variant="secondary" size="sm" :href="route('inventory.index')">Clear filters</x-button>
+                    <x-button variant="secondary" size="sm" :href="route('inventory.index', ['tab' => $tab])">Clear filters</x-button>
                 </x-empty-state>
             @else
                 <x-empty-state title="No products yet" description="Add your first part to start tracking stock.">

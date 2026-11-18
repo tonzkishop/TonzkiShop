@@ -88,7 +88,7 @@
 
     <div class="space-y-4 sm:space-y-6">
         <x-card title="Status">
-            <x-field label="Listing" for="status" hint="Inactive products are hidden from inventory and sales.">
+            <x-field label="Listing" for="status" hint="Inactive products move to the Inactive products tab and are hidden from sales.">
                 <select name="status" id="status" class="t-input t-control">
                     <option value="active" @selected($value('status', 'active') === 'active')>Active</option>
                     <option value="inactive" @selected($value('status', 'active') === 'inactive')>Inactive</option>

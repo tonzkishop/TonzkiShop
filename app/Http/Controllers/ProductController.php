@@ -63,10 +63,15 @@ class ProductController extends Controller
             };
         };
 
-        $products = $applyTab($base($tab !== 'inactive')->with(['category', 'images']), $tab)
-            ->orderBy('name')
-            ->paginate(10)
-            ->withQueryString();
+        $listing = $applyTab($base($tab !== 'inactive')->with(['category', 'images']), $tab);
+
+        if ($tab === 'inactive') {
+            $listing->latest('updated_at')->orderByDesc('id');
+        } else {
+            $listing->orderBy('name');
+        }
+
+        $products = $listing->paginate(10)->withQueryString();
 
         $counts = [
             'all' => $base()->count(),
@@ -118,8 +123,11 @@ class ProductController extends Controller
             return $product;
         });
 
-        return redirect()->route($product->is_active ? 'inventory.show' : 'inventory.index', $product->is_active ? $product : [])
-            ->with('success', 'Product created successfully.');
+        $redirect = $product->is_active
+            ? redirect()->route('inventory.show', $product)
+            : redirect()->route('inventory.index', ['tab' => 'inactive']);
+
+        return $redirect->with('success', 'Product created successfully.');
     }
 
     public function show(Product $product)
@@ -210,15 +218,19 @@ class ProductController extends Controller
             return $product;
         });
 
-        return redirect()->route($product->is_active ? 'inventory.show' : 'inventory.index', $product->is_active ? $product : [])
-            ->with('success', 'Product updated successfully.');
+        if (! $product->is_active) {
+            return redirect()->route('inventory.index', ['tab' => 'inactive'])
+                ->with('success', 'Product moved to Inactive products.');
+        }
+
+        return redirect()->route('inventory.show', $product)->with('success', 'Product updated successfully.');
     }
 
     public function destroy(Product $product)
     {
-        $product->update(['is_active' => false]);
+        $product->update(['is_active' => false, 'status' => 'inactive']);
 
-        return redirect()->route('inventory.index')
+        return redirect()->route('inventory.index', ['tab' => 'inactive'])
             ->with('success', 'Product deactivated successfully.');
     }
 

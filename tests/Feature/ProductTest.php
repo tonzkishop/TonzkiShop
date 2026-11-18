@@ -257,31 +257,50 @@ class ProductTest extends TestCase
         Storage::disk('public')->assertExists($image->storage_path);
     }
 
-    public function test_saving_an_inactive_product_returns_to_inventory(): void
+    public function test_saving_a_product_as_inactive_shows_it_on_the_first_inactive_page(): void
     {
         $user = User::factory()->create();
         $category = Category::factory()->create();
         $product = Product::factory()->for($category)->create(['sku' => 'DR-1', 'is_active' => true]);
+        Product::factory()->count(10)->for($category)->create([
+            'name' => 'Archived part',
+            'is_active' => false,
+            'status' => 'inactive',
+            'updated_at' => now()->subDay(),
+        ]);
+        $inactive = route('inventory.index', ['tab' => 'inactive']);
 
         $this->actingAs($user)->put(route('inventory.update', $product), $this->payload($category, ['status' => 'inactive']))
-            ->assertRedirect(route('inventory.index'))
-            ->assertSessionHas('success', 'Product updated successfully.');
+            ->assertRedirect($inactive)
+            ->assertSessionHas('success', 'Product moved to Inactive products.');
 
-        $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Disc Rotor', 'is_active' => false]);
-        $this->get(route('inventory.index'))->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Disc Rotor', 'is_active' => false, 'status' => 'inactive']);
+        $this->get($inactive)->assertOk()
+            ->assertViewHas('products', fn ($products) => $products->first()->is($product));
     }
 
-    public function test_creating_an_inactive_product_returns_to_inventory(): void
+    public function test_creating_an_inactive_product_opens_the_inactive_tab(): void
     {
         $user = User::factory()->create();
         $category = Category::factory()->create();
+        $inactive = route('inventory.index', ['tab' => 'inactive']);
 
         $this->actingAs($user)->post(route('inventory.store'), $this->payload($category, ['status' => 'inactive']))
-            ->assertRedirect(route('inventory.index'))
+            ->assertRedirect($inactive)
             ->assertSessionHas('success', 'Product created successfully.');
 
         $this->assertDatabaseHas('products', ['sku' => 'DR-1', 'is_active' => false]);
-        $this->get(route('inventory.index'))->assertOk();
+        $this->get($inactive)->assertOk()->assertSee('DR-1');
+    }
+
+    public function test_deactivation_sets_the_listing_inactive_and_opens_the_tab(): void
+    {
+        $product = Product::factory()->create(['is_active' => true, 'status' => 'active']);
+
+        $this->actingAs(User::factory()->create())->delete(route('inventory.destroy', $product))
+            ->assertRedirect(route('inventory.index', ['tab' => 'inactive']));
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => false, 'status' => 'inactive']);
     }
 
     public function test_low_stock_level_is_editable(): void
