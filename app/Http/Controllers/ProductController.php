@@ -76,7 +76,7 @@ class ProductController extends Controller
             'inactive' => $base(false)->count(),
         ];
 
-        $categories = Category::orderBy('name')->get();
+        $categories = Category::orderedForSelection()->get();
 
         // Params the tab links and pagination must carry over.
         $filterParams = array_filter($filters, fn ($v) => $v !== null && $v !== '');
@@ -86,7 +86,7 @@ class ProductController extends Controller
 
     public function create()
     {
-        $categories = Category::orderBy('name')->get();
+        $categories = Category::orderedForSelection()->get();
         $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
 
         return view('inventory.create', compact('categories', 'suppliers'));
@@ -142,7 +142,7 @@ class ProductController extends Controller
         if (! $product->is_active) {
             abort(404);
         }
-        $categories = Category::orderBy('name')->get();
+        $categories = Category::orderedForSelection()->get();
         $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
 
         return view('inventory.edit', compact('product', 'categories', 'suppliers'));
