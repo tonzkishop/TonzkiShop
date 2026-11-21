@@ -74,14 +74,19 @@
                                 <td data-label="Products" class="t-num t-text-heading">{{ $supplier->products_count }}</td>
                                 <td data-label="Actions" class="text-right">
                                     <div class="flex items-center justify-end gap-1">
-                                        <x-button variant="ghost" size="sm" :href="route('suppliers.edit', $supplier)">Edit<span class="sr-only"> {{ $supplier->name }}</span></x-button>
                                         @if ($supplier->is_active)
+                                            <x-button variant="ghost" size="sm" :href="route('suppliers.edit', $supplier)">Edit<span class="sr-only"> {{ $supplier->name }}</span></x-button>
                                             <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($supplier->name) }}? They will move to the Inactive list.');">
                                                 @csrf
                                                 @method('DELETE')
                                                 <x-button type="submit" variant="ghost" size="sm" class="hover:text-[var(--color-danger)]!">Deactivate<span class="sr-only"> {{ $supplier->name }}</span></x-button>
                                             </form>
                                         @else
+                                            <form action="{{ route('suppliers.remove', $supplier) }}" method="POST" onsubmit="return confirm('Remove this supplier from the list? Existing product links will be preserved.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <x-button type="submit" variant="ghost" size="sm" class="t-tap w-20 text-[var(--color-danger)]! hover:bg-[var(--color-danger-bg)]!">Remove<span class="sr-only"> {{ $supplier->name }}</span></x-button>
+                                            </form>
                                             <form action="{{ route('suppliers.reactivate', $supplier) }}" method="POST">
                                                 @csrf
                                                 @method('PATCH')

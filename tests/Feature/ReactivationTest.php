@@ -5,9 +5,12 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Employee;
 use App\Models\Product;
+use App\Models\SaleItem;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\PayrollService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ReactivationTest extends TestCase
@@ -147,5 +150,71 @@ class ReactivationTest extends TestCase
             ->assertOk()->assertDontSee(route('suppliers.reactivate', $supplier), false);
         $this->actingAs($user)->get(route('employees.show', $employee))
             ->assertOk()->assertDontSee(route('employees.reactivate', $employee), false);
+    }
+
+    #[TestWith([Employee::class, 'employees'])]
+    #[TestWith([Supplier::class, 'suppliers'])]
+    public function test_inactive_rows_offer_remove_instead_of_edit(string $model, string $resource): void
+    {
+        $inactive = $model::factory()->create(['is_active' => false]);
+        $index = route($resource.'.index', ['status' => 'inactive']);
+
+        $this->actingAs(User::factory()->create())->get($index)
+            ->assertSee(route($resource.'.remove', $inactive), false)
+            ->assertDontSee(route($resource.'.edit', $inactive), false);
+
+        $this->post(route($resource.'.remove', $inactive), ['_method' => 'DELETE'])
+            ->assertRedirect($index)->assertSessionHas('success');
+
+        $this->get($index)
+            ->assertDontSee(route($resource.'.show', $inactive), false)
+            ->assertViewHas('counts', ['active' => 0, 'inactive' => 0]);
+        $this->assertNotNull($inactive->fresh()->removed_at);
+        $this->patch(route($resource.'.reactivate', $inactive))->assertNotFound();
+        $this->get(route($resource.'.edit', $inactive))->assertNotFound();
+    }
+
+    #[TestWith([Employee::class, 'employees'])]
+    #[TestWith([Supplier::class, 'suppliers'])]
+    public function test_remove_rejects_active_records_and_guests(string $model, string $resource): void
+    {
+        $active = $model::factory()->create(['is_active' => true]);
+
+        $this->delete(route($resource.'.remove', $active))->assertRedirect(route('login'));
+
+        $this->actingAs(User::factory()->create())->delete(route($resource.'.remove', $active))
+            ->assertSessionHas('error');
+        $this->get(route($resource.'.index'))
+            ->assertSee(route($resource.'.edit', $active), false)
+            ->assertDontSee(route($resource.'.remove', $active), false);
+        $this->assertDatabaseHas($resource, ['id' => $active->id, 'is_active' => true, 'removed_at' => null]);
+    }
+
+    public function test_removing_an_employee_preserves_job_names_and_payroll_commission(): void
+    {
+        $this->freezeTime();
+        $employee = Employee::factory()->commission()->create(['is_active' => false, 'name' => 'Former Mechanic']);
+        $job = SaleItem::factory()->create(['employee_id' => $employee->id, 'commission' => 75]);
+
+        $this->actingAs(User::factory()->create())->delete(route('employees.remove', $employee))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('sale_items', ['id' => $job->id, 'employee_id' => $employee->id, 'commission' => 75]);
+        $this->assertSame('Former Mechanic', $job->fresh()->employee->name);
+        $row = app(PayrollService::class)->forPeriod(now()->startOfMonth(), now()->endOfMonth())
+            ->firstWhere('employee.id', $employee->id);
+        $this->assertSame(75.0, $row['commission']);
+    }
+
+    public function test_removing_a_supplier_keeps_product_links(): void
+    {
+        $supplier = Supplier::factory()->create(['is_active' => false, 'name' => 'Original Supplier']);
+        $product = Product::factory()->create(['supplier_id' => $supplier->id]);
+
+        $this->actingAs(User::factory()->create())->delete(route('suppliers.remove', $supplier))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'supplier_id' => $supplier->id]);
+        $this->assertSame('Original Supplier', $product->fresh()->supplier->name);
     }
 }

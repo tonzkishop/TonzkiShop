@@ -81,14 +81,19 @@
                                 </td>
                                 <td data-label="Actions" class="text-right">
                                     <div class="flex items-center justify-end gap-1">
-                                        <x-button variant="ghost" size="sm" :href="route('employees.edit', $employee)">Edit<span class="sr-only"> {{ $employee->name }}</span></x-button>
                                         @if ($employee->is_active)
+                                            <x-button variant="ghost" size="sm" :href="route('employees.edit', $employee)">Edit<span class="sr-only"> {{ $employee->name }}</span></x-button>
                                             <form action="{{ route('employees.destroy', $employee) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($employee->name) }}? Their past jobs are kept.');">
                                                 @csrf
                                                 @method('DELETE')
                                                 <x-button type="submit" variant="ghost" size="sm" class="hover:text-[var(--color-danger)]!">Deactivate<span class="sr-only"> {{ $employee->name }}</span></x-button>
                                             </form>
                                         @else
+                                            <form action="{{ route('employees.remove', $employee) }}" method="POST" onsubmit="return confirm('Remove this employee from the list? Past jobs and payroll history will be preserved.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <x-button type="submit" variant="ghost" size="sm" class="t-tap w-20 text-[var(--color-danger)]! hover:bg-[var(--color-danger-bg)]!">Remove<span class="sr-only"> {{ $employee->name }}</span></x-button>
+                                            </form>
                                             <form action="{{ route('employees.reactivate', $employee) }}" method="POST">
                                                 @csrf
                                                 @method('PATCH')

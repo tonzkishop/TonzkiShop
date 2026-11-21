@@ -24,6 +24,7 @@ class Supplier extends Model
     {
         return [
             'is_active' => 'boolean',
+            'removed_at' => 'datetime',
         ];
     }
 
@@ -40,6 +41,6 @@ class Supplier extends Model
      */
     public function scopeActive($query)
     {
-        return $query->where('is_active', true);
+        return $query->where('is_active', true)->whereNull('removed_at');
     }
 }

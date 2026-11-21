@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,12 +34,13 @@ class Employee extends Model
             'salary' => 'decimal:2',
             'hired_at' => 'date',
             'is_active' => 'boolean',
+            'removed_at' => 'datetime',
         ];
     }
 
     public function scopeActive($query)
     {
-        return $query->where('is_active', true);
+        return $query->where('is_active', true)->whereNull('removed_at');
     }
 
     /**
@@ -67,7 +69,7 @@ class Employee extends Model
             return 'Fixed — not set';
         }
 
-        return \App\Support\Money::format($this->salary).' '.(self::PAY_FREQUENCIES[$this->pay_frequency] ?? '');
+        return Money::format($this->salary).' '.(self::PAY_FREQUENCIES[$this->pay_frequency] ?? '');
     }
 
     /**

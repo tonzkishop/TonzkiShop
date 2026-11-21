@@ -47,11 +47,13 @@ Route::middleware('auth')->group(function () {
 
     // Suppliers (destroy deactivates; reactivate brings one back)
     Route::patch('/suppliers/{supplier}/reactivate', [SupplierController::class, 'reactivate'])->name('suppliers.reactivate');
+    Route::delete('/suppliers/{supplier}/remove', [SupplierController::class, 'remove'])->name('suppliers.remove');
     Route::resource('suppliers', SupplierController::class);
 
     // Employees and their pay (payroll before the resource, same reason as sales export)
     Route::get('/employees/payroll', [EmployeeController::class, 'payroll'])->name('employees.payroll');
     Route::patch('/employees/{employee}/reactivate', [EmployeeController::class, 'reactivate'])->name('employees.reactivate');
+    Route::delete('/employees/{employee}/remove', [EmployeeController::class, 'remove'])->name('employees.remove');
     Route::resource('employees', EmployeeController::class);
 
     // Reports

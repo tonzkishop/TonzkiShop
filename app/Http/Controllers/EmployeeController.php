@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Employee;
 use App\Services\PayrollService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -15,11 +16,11 @@ class EmployeeController extends Controller
         $status = $request->query('status') === 'inactive' ? 'inactive' : 'active';
 
         $counts = [
-            'active' => Employee::where('is_active', true)->count(),
-            'inactive' => Employee::where('is_active', false)->count(),
+            'active' => Employee::whereNull('removed_at')->where('is_active', true)->count(),
+            'inactive' => Employee::whereNull('removed_at')->where('is_active', false)->count(),
         ];
 
-        $query = Employee::where('is_active', $status === 'active');
+        $query = Employee::whereNull('removed_at')->where('is_active', $status === 'active');
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -63,12 +64,17 @@ class EmployeeController extends Controller
 
     public function edit(Employee $employee)
     {
+        abort_if($employee->removed_at !== null, 404);
+
         return view('employees.edit', compact('employee'));
     }
 
     public function update(Request $request, Employee $employee)
     {
-        $employee->update($this->validated($request));
+        abort_if($employee->removed_at !== null, 404);
+
+        $updated = Employee::whereKey($employee->id)->whereNull('removed_at')->update($this->validated($request));
+        abort_unless($updated, 404);
 
         return redirect()->route('employees.show', $employee)
             ->with('success', 'Employee updated successfully.');
@@ -87,10 +93,23 @@ class EmployeeController extends Controller
 
     public function reactivate(Employee $employee)
     {
-        $employee->update(['is_active' => true]);
+        $updated = Employee::whereKey($employee->id)->whereNull('removed_at')->update(['is_active' => true]);
+        abort_unless($updated, 404);
 
         return redirect()->route('employees.show', $employee)
             ->with('success', "{$employee->name} is active again.");
+    }
+
+    public function remove(Employee $employee): RedirectResponse
+    {
+        $updated = Employee::whereKey($employee->id)->where('is_active', false)->whereNull('removed_at')
+            ->update(['removed_at' => now()]);
+
+        $redirect = redirect()->route('employees.index', ['status' => 'inactive']);
+
+        return $updated
+            ? $redirect->with('success', 'Employee removed from the list. Past jobs and payroll history are preserved.')
+            : $redirect->with('error', 'Only inactive employees can be removed.');
     }
 
     public function payroll(Request $request, PayrollService $payroll)

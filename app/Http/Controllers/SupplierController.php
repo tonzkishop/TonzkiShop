@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Supplier;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class SupplierController extends Controller
@@ -12,11 +13,11 @@ class SupplierController extends Controller
         $status = $request->query('status') === 'inactive' ? 'inactive' : 'active';
 
         $counts = [
-            'active' => Supplier::where('is_active', true)->count(),
-            'inactive' => Supplier::where('is_active', false)->count(),
+            'active' => Supplier::whereNull('removed_at')->where('is_active', true)->count(),
+            'inactive' => Supplier::whereNull('removed_at')->where('is_active', false)->count(),
         ];
 
-        $query = Supplier::where('is_active', $status === 'active');
+        $query = Supplier::whereNull('removed_at')->where('is_active', $status === 'active');
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -75,11 +76,15 @@ class SupplierController extends Controller
 
     public function edit(Supplier $supplier)
     {
+        abort_if($supplier->removed_at !== null, 404);
+
         return view('suppliers.edit', compact('supplier'));
     }
 
     public function update(Request $request, Supplier $supplier)
     {
+        abort_if($supplier->removed_at !== null, 404);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
@@ -92,7 +97,9 @@ class SupplierController extends Controller
 
         $validated['is_active'] = $validated['status'] === 'active';
 
-        $supplier->update($validated);
+        unset($validated['status']);
+        $updated = Supplier::whereKey($supplier->id)->whereNull('removed_at')->update($validated);
+        abort_unless($updated, 404);
 
         return redirect()->route('suppliers.show', $supplier)
             ->with('success', 'Supplier updated successfully.');
@@ -108,9 +115,22 @@ class SupplierController extends Controller
 
     public function reactivate(Supplier $supplier)
     {
-        $supplier->update(['is_active' => true]);
+        $updated = Supplier::whereKey($supplier->id)->whereNull('removed_at')->update(['is_active' => true]);
+        abort_unless($updated, 404);
 
         return redirect()->route('suppliers.show', $supplier)
             ->with('success', "{$supplier->name} is active again.");
+    }
+
+    public function remove(Supplier $supplier): RedirectResponse
+    {
+        $updated = Supplier::whereKey($supplier->id)->where('is_active', false)->whereNull('removed_at')
+            ->update(['removed_at' => now()]);
+
+        $redirect = redirect()->route('suppliers.index', ['status' => 'inactive']);
+
+        return $updated
+            ? $redirect->with('success', 'Supplier removed from the list. Existing product links are preserved.')
+            : $redirect->with('error', 'Only inactive suppliers can be removed.');
     }
 }
