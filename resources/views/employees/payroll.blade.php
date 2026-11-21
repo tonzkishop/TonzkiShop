@@ -66,9 +66,9 @@
                                     @endunless
                                 </td>
                                 <td data-label="Jobs" class="t-num">{{ $row['jobs'] }}</td>
-                                <td data-label="Labor billed" class="t-num whitespace-nowrap">@money($row['labor'])</td>
+                                <td data-label="Labor billed" class="t-num whitespace-nowrap">{{ $row['labor'] == 0 ? '—' : \App\Support\Money::format($row['labor']) }}</td>
                                 <td data-label="Commission" class="t-num whitespace-nowrap {{ $employee->isCommission() ? 't-text-heading' : 't-text-muted' }}">
-                                    @money($row['commission'])
+                                    {{ $row['commission'] == 0 ? '—' : \App\Support\Money::format($row['commission']) }}
                                 </td>
                                 <td data-label="Fixed pay" class="t-num whitespace-nowrap {{ $employee->isCommission() ? 't-text-muted' : 't-text-heading' }}">
                                     {{ $employee->isCommission() ? '—' : \App\Support\Money::format($row['fixed']) }}
