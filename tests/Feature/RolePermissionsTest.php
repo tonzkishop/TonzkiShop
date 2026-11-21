@@ -105,7 +105,7 @@ class RolePermissionsTest extends TestCase
         $this->assertDatabaseCount('sales', 3);
     }
 
-    public function test_staff_can_record_sales_and_returns_but_cannot_set_commissions(): void
+    public function test_staff_can_record_sales_and_returns_with_optional_commissions(): void
     {
         $staff = User::factory()->create();
         $product = Product::factory()->create(['price' => 100, 'quantity' => 5]);
@@ -114,11 +114,7 @@ class RolePermissionsTest extends TestCase
 
         $this->get(route('sales.create'))->assertOk()
             ->assertSee('Add labor')->assertDontSee('17.89')
-            ->assertDontSee('job_commission_')->assertDontSee('Manage services');
-        $this->post(route('sales.store'), [
-            'services' => [['service_id' => $service->id, 'price' => 50, 'commission' => 99]],
-        ])->assertSessionHasErrors('services.0.commission');
-        $this->assertDatabaseCount('sales', 0);
+            ->assertSee('Commission (optional)')->assertSee('job_commission_')->assertDontSee('Manage services');
 
         $this->post(route('sales.store'), [
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
@@ -140,6 +136,58 @@ class RolePermissionsTest extends TestCase
             'quantity' => 1,
         ])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseHas('sales', ['type' => 'return', 'created_by' => $staff->id]);
+    }
+
+    #[TestWith([['commission' => 35.5], 35.5])]
+    #[TestWith([['commission' => 0], 0.0])]
+    #[TestWith([['commission' => null], 0.0])]
+    #[TestWith([['commission' => ''], 0.0])]
+    #[TestWith([[], 0.0])]
+    public function test_staff_can_save_custom_labor_with_optional_commission(array $commission, float $expected): void
+    {
+        $staff = User::factory()->create();
+        $employee = Employee::factory()->commission()->create();
+
+        $this->actingAs($staff)->post(route('sales.store'), [
+            'services' => [array_merge([
+                'description' => 'Chain adjustment',
+                'employee_id' => $employee->id,
+                'price' => 150,
+            ], $commission)],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $sale = Sale::firstOrFail();
+        $this->assertSame($staff->id, $sale->created_by);
+        $this->assertDatabaseHas('sale_items', [
+            'sale_id' => $sale->id,
+            'employee_id' => $employee->id,
+            'description' => 'Chain adjustment',
+            'commission' => $expected,
+            'unit_cost' => $expected,
+        ]);
+    }
+
+    public function test_staff_can_override_a_saved_service_commission(): void
+    {
+        $service = Service::factory()->create(['default_commission' => 17.89]);
+
+        $this->actingAs(User::factory()->create())->post(route('sales.store'), [
+            'services' => [['service_id' => $service->id, 'price' => 100, 'commission' => 25]],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('sale_items', ['service_id' => $service->id, 'commission' => 25, 'unit_cost' => 25]);
+    }
+
+    #[TestWith([-1])]
+    #[TestWith(['invalid'])]
+    public function test_staff_cannot_save_invalid_commissions(int|string $commission): void
+    {
+        $this->actingAs(User::factory()->create())->post(route('sales.store'), [
+            'services' => [['description' => 'Labor', 'price' => 100, 'commission' => $commission]],
+        ])->assertSessionHasErrors('services.0.commission');
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('sale_items', 0);
     }
 
     public function test_staff_search_does_not_expose_employee_supplier_or_service_management_results(): void

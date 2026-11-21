@@ -15,7 +15,6 @@ use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -63,12 +62,6 @@ class SaleController extends Controller
     public function store(StoreSaleRequest $request, SaleService $saleService)
     {
         $data = $request->validated();
-        if ($request->user()->cannot('manage-shop')) {
-            $data['services'] = array_map(
-                fn (array $service): array => Arr::except($service, 'commission'),
-                $data['services'] ?? []
-            );
-        }
 
         try {
             $sale = $saleService->createSale(

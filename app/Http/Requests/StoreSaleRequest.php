@@ -36,7 +36,7 @@ class StoreSaleRequest extends FormRequest
             'services.*.employee_id' => 'nullable|exists:employees,id',
             'services.*.quantity' => 'nullable|integer|min:1',
             'services.*.price' => 'required|numeric|min:0',
-            'services.*.commission' => $this->user()->can('manage-shop') ? 'required|numeric|min:0' : 'prohibited',
+            'services.*.commission' => $this->user()->can('manage-shop') ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
         ];
     }
 

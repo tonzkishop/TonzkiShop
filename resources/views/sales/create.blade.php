@@ -176,16 +176,13 @@
                                                 <input :id="'job_price_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][price]'" x-model.number="job.price" class="t-input t-control t-control-icon tabular-nums" required>
                                             </div>
                                         </div>
-                                        @can('manage-shop')
                                         <div>
-                                            <label class="t-field-label" :for="'job_commission_' + job.key">Commission</label>
+                                            <label class="t-field-label" :for="'job_commission_' + job.key">{{ auth()->user()->can('manage-shop') ? 'Commission' : 'Commission (optional)' }}</label>
                                             <div class="relative">
                                                 <span class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-sm t-text-muted">@currency</span>
-                                                <input :id="'job_commission_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][commission]'" x-model.number="job.commission" class="t-input t-control t-control-icon tabular-nums" required>
+                                                <input :id="'job_commission_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][commission]'" x-model.number="job.commission" class="t-input t-control t-control-icon tabular-nums" @can('manage-shop') required @endcan>
                                             </div>
-                                            <p class="t-field-hint">Paid to the employee for this job.</p>
                                         </div>
-                                        @endcan
                                     </div>
                                 </li>
                             </template>
@@ -252,7 +249,7 @@
     <script>
         document.addEventListener('alpine:init', () => {
             const CURRENCY = @js(\App\Support\Money::symbol());
-            const SERVICES = @js($services->keyBy('id')->map(fn ($s) => ['name' => $s->name, 'price' => (float) $s->price, 'commission' => (float) ($s->default_commission ?? 0)]));
+            const SERVICES = @js($services->keyBy('id')->map(fn ($s) => ['name' => $s->name, 'price' => (float) $s->price, 'commission' => isset($s->default_commission) ? (float) $s->default_commission : null]));
 
             Alpine.data('saleCart', () => ({
                 searchQuery: '',
@@ -401,7 +398,7 @@
                         name: 'Labor',
                         description: '',
                         price: '',
-                        commission: 0,
+                        commission: @js(auth()->user()->can('manage-shop') ? 0 : ''),
                         employee_id: '',
                     });
                 },
@@ -417,7 +414,7 @@
                         name: service.name,
                         description: '',
                         price: service.price,
-                        commission: service.commission,
+                        commission: service.commission ?? '',
                         employee_id: '',
                     });
                     this.servicePick = '';
