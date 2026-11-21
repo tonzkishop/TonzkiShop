@@ -21,7 +21,7 @@ class SaleReturnTest extends TestCase
         $sale = Sale::factory()->create(['customer_name' => 'Ana']);
         $item = SaleItem::factory()->for($sale)->create();
         $second = SaleItem::factory()->for($sale)->create();
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
 
         $this->get(route('sales.index'))->assertDontSee('Return / exchange');
         $this->get(route('sales.show', $sale))
@@ -39,7 +39,7 @@ class SaleReturnTest extends TestCase
     {
         $sale = Sale::factory()->pending()->create();
         $item = SaleItem::factory()->for($sale)->create();
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
 
         $this->get(route('sales.show', $sale))->assertDontSee('Return / exchange');
         $this->get(route('sales.returns.create', ['sale_item_id' => $item->id]))->assertNotFound();
@@ -52,7 +52,7 @@ class SaleReturnTest extends TestCase
         $item = SaleItem::factory()->for($product)->create(['unit_price' => 80]);
         SaleItem::factory()->for($product)->create(['unit_price' => 200]);
 
-        $this->actingAs(User::factory()->create())->post(route('sales.returns.store'), [
+        $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
             'sale_item_id' => $item->id, 'type' => 'return', 'product_id' => $product->id,
             'purchase_date' => $item->sale->created_at->toDateString(), 'reason' => 'defect', 'quantity' => 1,
         ])->assertSessionHasNoErrors()->assertRedirect();
@@ -66,7 +66,7 @@ class SaleReturnTest extends TestCase
         $item = SaleItem::factory()->create();
         $other = Product::factory()->create();
 
-        $this->actingAs(User::factory()->create())->post(route('sales.returns.store'), [
+        $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
             'sale_item_id' => $item->id, 'type' => 'return', 'product_id' => $other->id,
             'purchase_date' => now()->subDay()->toDateString(), 'reason' => 'defect', 'quantity' => 2,
         ])->assertSessionHasErrors(['product_id', 'purchase_date', 'quantity']);
@@ -76,7 +76,7 @@ class SaleReturnTest extends TestCase
 
     public function test_return_page_renders(): void
     {
-        $this->actingAs(User::factory()->create())->get(route('sales.returns.create'))
+        $this->actingAs(User::factory()->admin()->create())->get(route('sales.returns.create'))
             ->assertOk()
             ->assertSee("Alpine.data('saleReturn'", false)
             ->assertSee('Change of mind');
@@ -84,7 +84,7 @@ class SaleReturnTest extends TestCase
 
     public function test_a_return_refunds_the_price_paid_and_lowers_revenue(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         StoreSetting::getSettings()->update(['tax_rate' => 0]);
         $product = Product::factory()->create(['price' => 100, 'cost' => 60, 'quantity' => 5]);
 
@@ -120,7 +120,7 @@ class SaleReturnTest extends TestCase
 
     public function test_defective_returns_are_not_restocked(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['quantity' => 5, 'created_at' => now()->subMonth()]);
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
@@ -137,7 +137,7 @@ class SaleReturnTest extends TestCase
 
     public function test_an_exchange_charges_the_difference_and_moves_stock(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         StoreSetting::getSettings()->update(['tax_rate' => 0.12]);
         $old = Product::factory()->create(['price' => 100, 'quantity' => 0, 'created_at' => now()->subMonth()]);
         $new = Product::factory()->create(['price' => 150, 'quantity' => 3]);
@@ -160,7 +160,7 @@ class SaleReturnTest extends TestCase
 
     public function test_an_exchange_needs_a_replacement_in_stock(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $old = Product::factory()->create(['quantity' => 0]);
         $new = Product::factory()->create(['quantity' => 0]);
 
@@ -184,7 +184,7 @@ class SaleReturnTest extends TestCase
 
     public function test_purchase_date_cannot_be_before_the_product_was_added(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['name' => 'Brake pad', 'created_at' => '2026-10-13 09:00:00']);
         $return = fn (string $date) => $this->actingAs($user)->post(route('sales.returns.store'), [
             'type' => 'return',
@@ -204,7 +204,7 @@ class SaleReturnTest extends TestCase
     {
         $product = Product::factory()->create(['created_at' => now()->subYear()]);
 
-        $this->actingAs(User::factory()->create())->post(route('sales.returns.store'), [
+        $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
             'type' => 'return',
             'purchase_date' => 'last tuesday',
             'product_id' => $product->id,
@@ -216,7 +216,7 @@ class SaleReturnTest extends TestCase
     {
         Product::factory()->create(['name' => 'Brake pad', 'created_at' => '2026-10-13 09:00:00']);
 
-        $this->actingAs(User::factory()->create())->getJson(route('api.products.search', ['q' => 'Brake']))
+        $this->actingAs(User::factory()->admin()->create())->getJson(route('api.products.search', ['q' => 'Brake']))
             ->assertOk()
             ->assertJsonPath('0.created_at', fn ($value) => str_starts_with($value, '2026-10-13'));
     }

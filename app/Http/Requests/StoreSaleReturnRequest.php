@@ -14,6 +14,12 @@ class StoreSaleReturnRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        if ($this->filled('sale_item_id')) {
+            $itemId = $this->input('sale_item_id');
+            $item = is_scalar($itemId) ? SaleItem::with('sale')->find($itemId) : null;
+            abort_unless($item && $this->user()->can('view-sale', $item->sale), 404);
+        }
+
         return true;
     }
 

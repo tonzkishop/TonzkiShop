@@ -21,7 +21,7 @@ class ReactivationTest extends TestCase
     {
         $active = Product::factory()->create(['is_active' => true]);
         $inactive = Product::factory()->create(['is_active' => false, 'status' => 'inactive']);
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
 
         $this->get(route('inventory.index', ['tab' => 'inactive']))
             ->assertOk()
@@ -45,7 +45,7 @@ class ReactivationTest extends TestCase
         $otherCategory = Product::factory()->create(['name' => 'Brake kit', 'price' => 100, 'is_active' => false]);
         $otherName = Product::factory()->for($category)->create(['name' => 'Tire', 'sku' => 'TIRE-ONLY', 'price' => 100, 'is_active' => false]);
 
-        $this->actingAs(User::factory()->create())->get(route('inventory.index', [
+        $this->actingAs(User::factory()->admin()->create())->get(route('inventory.index', [
             'tab' => 'inactive', 'search' => 'Brake', 'category_id' => $category->id, 'min_price' => 50, 'max_price' => 200,
         ]))
             ->assertOk()
@@ -60,7 +60,7 @@ class ReactivationTest extends TestCase
     {
         $product = Product::factory()->create(['is_active' => false, 'status' => 'inactive', 'quantity' => 7]);
 
-        $this->actingAs(User::factory()->create())->patch(route('inventory.reactivate', $product))
+        $this->actingAs(User::factory()->admin()->create())->patch(route('inventory.reactivate', $product))
             ->assertRedirect(route('inventory.show', $product))
             ->assertSessionHas('success', "{$product->name} is active again.");
 
@@ -85,7 +85,7 @@ class ReactivationTest extends TestCase
         $active = Supplier::factory()->create(['is_active' => true]);
         $inactive = Supplier::factory()->create(['is_active' => false]);
 
-        $this->actingAs(User::factory()->create())->get(route('suppliers.index', ['status' => 'inactive']))
+        $this->actingAs(User::factory()->admin()->create())->get(route('suppliers.index', ['status' => 'inactive']))
             ->assertOk()
             ->assertSee(route('suppliers.show', $inactive), false)
             ->assertDontSee(route('suppliers.show', $active), false)
@@ -94,7 +94,7 @@ class ReactivationTest extends TestCase
 
     public function test_inactive_supplier_page_opens_and_can_be_reactivated(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $supplier = Supplier::factory()->create(['is_active' => false]);
 
         $this->actingAs($user)->get(route('suppliers.show', $supplier))
@@ -116,7 +116,7 @@ class ReactivationTest extends TestCase
         $active = Employee::factory()->create(['is_active' => true]);
         $inactive = Employee::factory()->create(['is_active' => false]);
 
-        $this->actingAs(User::factory()->create())->get(route('employees.index', ['status' => 'inactive']))
+        $this->actingAs(User::factory()->admin()->create())->get(route('employees.index', ['status' => 'inactive']))
             ->assertOk()
             ->assertSee(route('employees.show', $inactive), false)
             ->assertDontSee(route('employees.show', $active), false)
@@ -125,7 +125,7 @@ class ReactivationTest extends TestCase
 
     public function test_inactive_employee_can_be_reactivated(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $employee = Employee::factory()->create(['is_active' => false]);
 
         $this->actingAs($user)->get(route('employees.show', $employee))
@@ -142,7 +142,7 @@ class ReactivationTest extends TestCase
 
     public function test_active_record_pages_show_no_reactivate_button(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $supplier = Supplier::factory()->create(['is_active' => true]);
         $employee = Employee::factory()->create(['is_active' => true]);
 
@@ -159,7 +159,7 @@ class ReactivationTest extends TestCase
         $inactive = $model::factory()->create(['is_active' => false]);
         $index = route($resource.'.index', ['status' => 'inactive']);
 
-        $this->actingAs(User::factory()->create())->get($index)
+        $this->actingAs(User::factory()->admin()->create())->get($index)
             ->assertSee(route($resource.'.remove', $inactive), false)
             ->assertDontSee(route($resource.'.edit', $inactive), false);
 
@@ -182,7 +182,7 @@ class ReactivationTest extends TestCase
 
         $this->delete(route($resource.'.remove', $active))->assertRedirect(route('login'));
 
-        $this->actingAs(User::factory()->create())->delete(route($resource.'.remove', $active))
+        $this->actingAs(User::factory()->admin()->create())->delete(route($resource.'.remove', $active))
             ->assertSessionHas('error');
         $this->get(route($resource.'.index'))
             ->assertSee(route($resource.'.edit', $active), false)
@@ -196,7 +196,7 @@ class ReactivationTest extends TestCase
         $employee = Employee::factory()->commission()->create(['is_active' => false, 'name' => 'Former Mechanic']);
         $job = SaleItem::factory()->create(['employee_id' => $employee->id, 'commission' => 75]);
 
-        $this->actingAs(User::factory()->create())->delete(route('employees.remove', $employee))
+        $this->actingAs(User::factory()->admin()->create())->delete(route('employees.remove', $employee))
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('sale_items', ['id' => $job->id, 'employee_id' => $employee->id, 'commission' => 75]);
@@ -211,7 +211,7 @@ class ReactivationTest extends TestCase
         $supplier = Supplier::factory()->create(['is_active' => false, 'name' => 'Original Supplier']);
         $product = Product::factory()->create(['supplier_id' => $supplier->id]);
 
-        $this->actingAs(User::factory()->create())->delete(route('suppliers.remove', $supplier))
+        $this->actingAs(User::factory()->admin()->create())->delete(route('suppliers.remove', $supplier))
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('products', ['id' => $product->id, 'supplier_id' => $supplier->id]);

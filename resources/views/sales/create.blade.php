@@ -114,7 +114,9 @@
                             <span x-show="labor.length" style="display: none;" class="ml-2 t-tab-count" x-text="labor.length"></span>
                         </x-slot>
                         <x-slot name="actions">
+                            @can('manage-shop')
                             <a href="{{ route('services.index') }}" class="text-sm font-medium t-link">Manage services</a>
+                            @endcan
                         </x-slot>
 
                         <div class="px-4 sm:px-6 py-4 border-b t-border-light">
@@ -174,6 +176,7 @@
                                                 <input :id="'job_price_' + job.key" type="number" step="0.01" min="0" :name="'services['+index+'][price]'" x-model.number="job.price" class="t-input t-control t-control-icon tabular-nums" required>
                                             </div>
                                         </div>
+                                        @can('manage-shop')
                                         <div>
                                             <label class="t-field-label" :for="'job_commission_' + job.key">Commission</label>
                                             <div class="relative">
@@ -182,6 +185,7 @@
                                             </div>
                                             <p class="t-field-hint">Paid to the employee for this job.</p>
                                         </div>
+                                        @endcan
                                     </div>
                                 </li>
                             </template>
@@ -248,7 +252,7 @@
     <script>
         document.addEventListener('alpine:init', () => {
             const CURRENCY = @js(\App\Support\Money::symbol());
-            const SERVICES = @js($services->keyBy('id')->map(fn ($s) => ['name' => $s->name, 'price' => (float) $s->price, 'commission' => (float) $s->default_commission]));
+            const SERVICES = @js($services->keyBy('id')->map(fn ($s) => ['name' => $s->name, 'price' => (float) $s->price, 'commission' => (float) ($s->default_commission ?? 0)]));
 
             Alpine.data('saleCart', () => ({
                 searchQuery: '',

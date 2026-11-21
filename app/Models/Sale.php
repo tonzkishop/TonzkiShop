@@ -52,6 +52,11 @@ class Sale extends Model
         return $query->where('type', 'sale');
     }
 
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        return $user->isAdmin() ? $query : $query->where('created_by', $user->id);
+    }
+
     public function isReturnOrExchange(): bool
     {
         return in_array($this->type, ['return', 'exchange'], true);

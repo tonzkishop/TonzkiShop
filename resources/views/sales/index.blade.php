@@ -6,11 +6,13 @@
         $hasFilters = ! empty(array_intersect_key($filters, array_flip(['search', 'from', 'to'])));
     @endphp
 
-    <x-page-header title="Sales" subtitle="Every order recorded at the counter.">
+    <x-page-header title="Sales" :subtitle="auth()->user()->can('manage-shop') ? 'Every order recorded at the counter.' : 'Transactions you recorded at the counter.'">
+        @can('manage-shop')
         <x-button variant="secondary" :href="route('sales.export', $filters)" data-no-loader>
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
             Export to Excel
         </x-button>
+        @endcan
         <x-button :href="route('sales.create')">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
             New sale
@@ -119,6 +121,7 @@
                                         View<span class="sr-only"> {{ $sale->order_number }}</span>
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
                                     </x-button>
+                                    @can('manage-shop')
                                     <form method="POST" action="{{ route('sales.destroy', $sale) }}" class="inline-block" onsubmit="return confirm('Permanently delete this transaction? Its stock changes and financial effects will be reversed. This cannot be undone.');">
                                         @csrf
                                         @method('DELETE')
@@ -127,6 +130,7 @@
                                             <span class="sr-only">Delete sale</span>
                                         </x-button>
                                     </form>
+                                    @endcan
                                 </td>
                             </tr>
                         @endforeach

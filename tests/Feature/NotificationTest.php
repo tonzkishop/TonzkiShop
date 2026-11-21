@@ -49,7 +49,7 @@ class NotificationTest extends TestCase
     {
         Product::factory()->create(['name' => 'Brake pad', 'quantity' => 1, 'minimum_stock' => 5]);
 
-        $this->actingAs(User::factory()->create())->get(route('dashboard'))
+        $this->actingAs(User::factory()->admin()->create())->get(route('dashboard'))
             ->assertOk()
             ->assertSee('notificationBell(', false)
             ->assertSee('Brake pad is low on stock');
@@ -57,7 +57,7 @@ class NotificationTest extends TestCase
 
     public function test_bell_says_all_caught_up_when_nothing_needs_attention(): void
     {
-        $this->actingAs(User::factory()->create())->get(route('dashboard'))
+        $this->actingAs(User::factory()->admin()->create())->get(route('dashboard'))
             ->assertOk()
             ->assertSee('all caught up');
     }

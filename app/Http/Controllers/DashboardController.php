@@ -6,12 +6,17 @@ use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        if ($request->user()->cannot('manage-shop')) {
+            return redirect()->route('sales.index');
+        }
+
         $thisMonth = Carbon::now()->startOfMonth();
         $lastMonth = $thisMonth->copy()->subMonth();
 

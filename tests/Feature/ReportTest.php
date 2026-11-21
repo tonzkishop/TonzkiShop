@@ -17,7 +17,7 @@ class ReportTest extends TestCase
 
     public function test_authenticated_users_can_access_reports_sales_tab(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $response = $this->actingAs($user)->get(route('reports.index', ['tab' => 'sales']));
 
@@ -27,7 +27,7 @@ class ReportTest extends TestCase
 
     public function test_authenticated_users_can_access_reports_inventory_tab(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $response = $this->actingAs($user)->get(route('reports.index', ['tab' => 'inventory']));
 
@@ -37,7 +37,7 @@ class ReportTest extends TestCase
 
     public function test_authenticated_users_can_access_reports_labor_tab(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $response = $this->actingAs($user)->get(route('reports.index', ['tab' => 'labor']));
 
@@ -52,7 +52,7 @@ class ReportTest extends TestCase
 
     public function test_sales_report_counts_completed_sales_and_real_profit(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $product = Product::factory()->create();
 
         $sale = Sale::factory()->create(['subtotal' => 200, 'tax_amount' => 16, 'total' => 216, 'created_by' => $user->id]);
@@ -74,7 +74,7 @@ class ReportTest extends TestCase
 
     public function test_sales_report_respects_the_date_range(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         Sale::factory()->create(['total' => 50, 'created_by' => $user->id, 'created_at' => now()->subDays(40)]);
         Sale::factory()->create(['total' => 70, 'created_by' => $user->id, 'created_at' => now()->subDay()]);
 
@@ -88,7 +88,7 @@ class ReportTest extends TestCase
 
     public function test_inventory_report_uses_real_stock_columns(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         Product::factory()->create(['quantity' => 10, 'minimum_stock' => 5, 'cost' => 6, 'price' => 10]);
         Product::factory()->lowStock()->create(['cost' => 5, 'price' => 8]);
         Product::factory()->outOfStock()->create();
@@ -107,7 +107,7 @@ class ReportTest extends TestCase
 
     public function test_labor_report_totals_services_and_commission_per_employee(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $mark = Employee::factory()->commission()->create(['name' => 'Mark Reyes']);
         $jun = Employee::factory()->commission()->create(['name' => 'Jun Cruz']);
         $oil = Service::factory()->create(['name' => 'Oil change']);

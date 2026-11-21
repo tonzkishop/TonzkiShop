@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Sale;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Support\Facades\Blade;
@@ -24,7 +25,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::define('create-user', fn (User $user): bool => $user->isAdmin() && $user->is_active);
+        Gate::define('access-shop', fn (User $user): bool => $user->is_active && array_key_exists($user->role, User::ROLES));
+        Gate::define('manage-shop', fn (User $user): bool => $user->is_active && $user->isAdmin());
+        Gate::define('create-user', fn (User $user): bool => $user->can('manage-shop'));
+        Gate::define('view-sale', fn (User $user, Sale $sale): bool => $user->can('access-shop')
+            && ($user->isAdmin() || $sale->created_by === $user->id));
 
         // @money($amount) / @money($amount, 0) — formatted in pesos (App\Support\Money)
         Blade::directive('money', fn (string $expression) => "<?php echo e(\App\Support\Money::format({$expression})); ?>");
@@ -33,6 +38,6 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('currency', fn () => '<?php echo e(\App\Support\Money::symbol()); ?>');
 
         // Header bell alerts (only rendered for signed-in pages)
-        View::composer('layouts.header', fn ($view) => $view->with('notifications', app(NotificationService::class)->all()));
+        View::composer('layouts.header', fn ($view) => $view->with('notifications', app(NotificationService::class)->all(auth()->user())));
     }
 }

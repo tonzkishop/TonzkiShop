@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Collection;
 
@@ -19,7 +20,7 @@ class NotificationService
     /**
      * @return Collection<int, array{key: string, tone: string, icon: string, title: string, body: string, url: string, time: ?string}>
      */
-    public function all(): Collection
+    public function all(?User $user = null): Collection
     {
         $alerts = collect();
 
@@ -45,7 +46,8 @@ class NotificationService
             ]);
         }
 
-        $pending = Sale::orders()->where('status', 'pending')->latest()->get(['id', 'order_number', 'customer_name', 'total', 'created_at']);
+        $sales = $user ? Sale::visibleTo($user) : Sale::query();
+        $pending = (clone $sales)->orders()->where('status', 'pending')->latest()->get(['id', 'order_number', 'customer_name', 'total', 'created_at']);
 
         foreach ($pending as $sale) {
             $alerts->push([
@@ -59,7 +61,7 @@ class NotificationService
             ]);
         }
 
-        $returns = Sale::whereIn('type', ['return', 'exchange'])
+        $returns = (clone $sales)->whereIn('type', ['return', 'exchange'])
             ->where('created_at', '>=', now()->subDays(7))
             ->latest()
             ->get(['id', 'order_number', 'type', 'customer_name', 'return_reason', 'total', 'created_at']);

@@ -14,7 +14,7 @@ class DashboardTest extends TestCase
 
     public function test_revenue_and_trend_come_from_real_sales(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         Sale::factory()->create(['total' => 100, 'created_by' => $user->id, 'created_at' => now()->startOfMonth()->subMonth()->addDays(2)]);
         Sale::factory()->create(['total' => 150, 'created_by' => $user->id, 'created_at' => now()->startOfMonth()->addHour()]);
         Sale::factory()->cancelled()->create(['total' => 9999, 'created_by' => $user->id, 'created_at' => now()->startOfMonth()->addHour()]);
@@ -29,7 +29,7 @@ class DashboardTest extends TestCase
 
     public function test_trend_is_empty_when_there_is_nothing_to_compare(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         Sale::factory()->create(['total' => 150, 'created_by' => $user->id, 'created_at' => now()->startOfMonth()->addHour()]);
 
         $response = $this->actingAs($user)->get(route('dashboard'))->assertOk();
@@ -40,7 +40,7 @@ class DashboardTest extends TestCase
 
     public function test_chart_covers_twelve_months_of_real_revenue(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         Sale::factory()->create(['total' => 300, 'created_by' => $user->id, 'created_at' => now()->startOfMonth()->subMonths(3)->addDay()]);
 
         $chart = $this->actingAs($user)->get(route('dashboard'))->assertOk()->viewData('salesChart');
@@ -52,7 +52,7 @@ class DashboardTest extends TestCase
 
     public function test_restock_list_shows_low_and_out_of_stock_products(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $low = Product::factory()->lowStock()->create();
         $out = Product::factory()->outOfStock()->create();
         $fine = Product::factory()->create(['quantity' => 40]);

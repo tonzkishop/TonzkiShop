@@ -19,7 +19,7 @@ class ProductController extends Controller
             });
         }
 
-        $products = $query->take(10)->get();
+        $products = $query->take(10)->get(['id', 'name', 'sku', 'price', 'quantity', 'created_at']);
 
         return response()->json($products);
     }

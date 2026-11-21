@@ -15,7 +15,9 @@ use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -30,11 +32,12 @@ class SaleController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+        $visible = Sale::visibleTo($request->user());
         $counts = [
-            'all' => Sale::count(),
-            'completed' => Sale::where('status', 'completed')->count(),
-            'return' => Sale::where('type', 'return')->count(),
-            'exchange' => Sale::where('type', 'exchange')->count(),
+            'all' => (clone $visible)->count(),
+            'completed' => (clone $visible)->where('status', 'completed')->count(),
+            'return' => (clone $visible)->where('type', 'return')->count(),
+            'exchange' => (clone $visible)->where('type', 'exchange')->count(),
         ];
 
         return view('sales.index', compact('sales', 'counts'));
@@ -48,17 +51,28 @@ class SaleController extends Controller
             $preselectedProduct = Product::where('sku', $sku)->where('is_active', true)->first();
         }
 
-        $services = Service::active()->orderBy('name')->get(['id', 'name', 'price', 'default_commission']);
-        $employees = Employee::active()->orderBy('name')->get(['id', 'name', 'position', 'pay_type']);
+        $serviceFields = $request->user()->can('manage-shop')
+            ? ['id', 'name', 'price', 'default_commission']
+            : ['id', 'name', 'price'];
+        $services = Service::active()->orderBy('name')->get($serviceFields);
+        $employees = Employee::active()->orderBy('name')->get(['id', 'name', 'position']);
 
         return view('sales.create', compact('preselectedProduct', 'services', 'employees'));
     }
 
     public function store(StoreSaleRequest $request, SaleService $saleService)
     {
+        $data = $request->validated();
+        if ($request->user()->cannot('manage-shop')) {
+            $data['services'] = array_map(
+                fn (array $service): array => Arr::except($service, 'commission'),
+                $data['services'] ?? []
+            );
+        }
+
         try {
             $sale = $saleService->createSale(
-                $request->validated(),
+                $data,
                 $request->user()->id
             );
 
@@ -74,7 +88,7 @@ class SaleController extends Controller
         $saleItem = null;
         if ($request->has('sale_item_id')) {
             $saleItem = SaleItem::with(['sale', 'product'])
-                ->whereHas('sale', fn ($query) => $query->orders()->where('status', 'completed'))
+                ->whereHas('sale', fn ($query) => $query->visibleTo($request->user())->orders()->where('status', 'completed'))
                 ->whereHas('product')
                 ->where('quantity', '>', 0)
                 ->findOrFail($request->query('sale_item_id'));
@@ -106,6 +120,8 @@ class SaleController extends Controller
 
     public function show(Sale $sale)
     {
+        abort_unless(Gate::allows('view-sale', $sale), 404);
+
         $sale->load(['creator', 'items.product', 'items.service', 'items.employee']);
 
         return view('sales.show', compact('sale'));
@@ -180,7 +196,7 @@ class SaleController extends Controller
      */
     private function filtered(Request $request): Builder
     {
-        $query = Sale::query();
+        $query = Sale::visibleTo($request->user());
 
         if ($search = $request->query('search')) {
             // Grouped so the OR can't escape the status filter below

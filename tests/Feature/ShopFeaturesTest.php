@@ -20,7 +20,7 @@ class ShopFeaturesTest extends TestCase
 
     public function test_services_can_be_added_edited_and_removed(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)->post(route('services.store'), [
             'name' => 'Oil change', 'price' => 15, 'default_commission' => 5, 'status' => 'active',
@@ -42,7 +42,7 @@ class ShopFeaturesTest extends TestCase
 
     public function test_tax_rate_is_editable_in_settings_as_a_percentage(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)->put(route('settings.update'), [
             'store_name' => 'Tonzki MC Shop', 'timezone' => 'Asia/Manila', 'tax_rate' => 12,
@@ -61,7 +61,7 @@ class ShopFeaturesTest extends TestCase
 
     public function test_product_supplier_is_saved_and_shown_both_ways(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $supplier = Supplier::create(['name' => 'Parts Unlimited', 'is_active' => true]);
         $brakes = Category::factory()->create(['name' => 'Brakes']);
 
@@ -92,7 +92,7 @@ class ShopFeaturesTest extends TestCase
 
     public function test_services_page_links_to_the_customer_website_when_configured(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         config(['services.customer_site.url' => null]);
         $this->actingAs($user)->get(route('services.index'))->assertOk()->assertDontSee('View on website');

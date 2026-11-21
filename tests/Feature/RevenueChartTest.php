@@ -77,7 +77,7 @@ class RevenueChartTest extends TestCase
 
     public function test_reports_page_renders_each_grouping(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         foreach (array_keys(ReportService::CHART_GROUPS) as $group) {
             $this->actingAs($user)->get(route('reports.index', ['tab' => 'sales', 'group' => $group]))

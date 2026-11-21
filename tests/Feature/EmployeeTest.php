@@ -28,7 +28,7 @@ class EmployeeTest extends TestCase
 
     public function test_fixed_employee_requires_salary_and_frequency(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)->post(route('employees.store'), [
             'name' => 'Liza Santos', 'pay_type' => 'fixed', 'status' => 'active',
@@ -47,7 +47,7 @@ class EmployeeTest extends TestCase
 
     public function test_commission_employee_does_not_keep_a_salary(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)->post(route('employees.store'), [
             'name' => 'Mark Reyes', 'pay_type' => 'commission',
@@ -62,7 +62,7 @@ class EmployeeTest extends TestCase
 
     public function test_deactivating_hides_from_team_but_keeps_jobs(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $employee = Employee::factory()->commission()->create(['name' => 'Jun Cruz']);
         $this->job($employee, 5, now()->toDateTimeString());
 
@@ -110,7 +110,7 @@ class EmployeeTest extends TestCase
 
     public function test_payroll_page_shows_each_employee_total(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $mark = Employee::factory()->commission()->create(['name' => 'Mark Reyes']);
         Employee::factory()->create(['name' => 'Liza Santos', 'salary' => 3100, 'pay_frequency' => 'monthly']);
         $this->job($mark, 42, '2026-10-05 10:00:00');

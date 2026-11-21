@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-page-header title="Inventory" subtitle="Manage your motorcycle parts and stock levels.">
+        @can('manage-shop')
         <x-button variant="secondary" :href="route('inventory.export')" data-no-loader>
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
             Export CSV
@@ -8,6 +9,7 @@
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
             Add product
         </x-button>
+        @endcan
     </x-page-header>
 
     <!-- Stock status tabs (carry the active filters along) -->
@@ -20,7 +22,9 @@
             'inactive' => 'Inactive products',
             'archived' => 'Archived products',
         ] as $key => $label)
-            <x-tab :href="route('inventory.index', array_merge($filterParams, ['tab' => $key]))" :active="$tab === $key" :count="$counts[$key]">{{ $label }}</x-tab>
+            @if (! in_array($key, ['inactive', 'archived'], true) || auth()->user()->can('manage-shop'))
+                <x-tab :href="route('inventory.index', array_merge($filterParams, ['tab' => $key]))" :active="$tab === $key" :count="$counts[$key]">{{ $label }}</x-tab>
+            @endif
         @endforeach
     </nav>
 
@@ -101,7 +105,9 @@
                 </x-empty-state>
             @else
                 <x-empty-state title="No products yet" description="Add your first part to start tracking stock.">
-                    <x-button size="sm" :href="route('inventory.create')">Add product</x-button>
+                    @can('manage-shop')
+                        <x-button size="sm" :href="route('inventory.create')">Add product</x-button>
+                    @endcan
                 </x-empty-state>
             @endif
         @else
@@ -165,6 +171,9 @@
                                     <x-status-badge :status="$product->is_active ? $product->stock_status : ($product->archived_at ? 'Archived' : 'Inactive')" />
                                 </td>
                                 <td data-label="Actions" class="text-right">
+                                    @cannot('manage-shop')
+                                        <x-button variant="ghost" size="sm" :href="route('inventory.show', $product)">View</x-button>
+                                    @else
                                     @if ($product->is_active)
                                         <x-button variant="secondary" size="sm" :href="route('inventory.edit', $product)" :aria-label="'Edit '.$product->name">Edit</x-button>
                                     @elseif ($product->archived_at)
@@ -195,6 +204,7 @@
                                             @endif
                                         </div>
                                     @endif
+                                    @endcannot
                                 </td>
                             </tr>
                         @endforeach

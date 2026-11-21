@@ -17,6 +17,7 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'all');
+        abort_if(in_array($tab, ['inactive', 'archived'], true) && $request->user()->cannot('manage-shop'), 403);
 
         $filters = [
             'search' => $request->query('search'),

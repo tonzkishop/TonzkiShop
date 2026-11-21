@@ -36,7 +36,7 @@ class ProductTest extends TestCase
         $product = Product::factory()->create(['is_active' => false, 'status' => 'inactive']);
         $image = $product->images()->create(['storage_path' => 'products/delete.jpg', 'url' => 'storage/products/delete.jpg']);
         Storage::disk('public')->put($image->storage_path, 'photo');
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
         $this->get(route('inventory.index', ['tab' => 'inactive']))
             ->assertSee(route('inventory.delete', $product), false);
 
@@ -53,7 +53,7 @@ class ProductTest extends TestCase
     {
         $product = Product::factory()->create();
 
-        $this->actingAs(User::factory()->create())->delete(route('inventory.delete', $product))
+        $this->actingAs(User::factory()->admin()->create())->delete(route('inventory.delete', $product))
             ->assertSessionHas('error', 'Set the product to inactive before deleting it.');
 
         $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => true]);
@@ -64,7 +64,7 @@ class ProductTest extends TestCase
         $product = Product::factory()->create(['is_active' => false]);
         $saleItem = SaleItem::factory()->for($product)->create();
 
-        $this->actingAs(User::factory()->create())->delete(route('inventory.delete', $product))
+        $this->actingAs(User::factory()->admin()->create())->delete(route('inventory.delete', $product))
             ->assertSessionHas('error', 'This product has sales or stock history. Archive it to remove it from Inactive products.');
 
         $this->assertDatabaseHas('products', ['id' => $product->id]);
@@ -76,7 +76,7 @@ class ProductTest extends TestCase
         $product = Product::factory()->create(['is_active' => false]);
         $movement = $product->inventoryMovements()->create(['type' => 'ADJUSTMENT', 'quantity' => 1, 'previous_quantity' => 0, 'new_quantity' => 1]);
 
-        $this->actingAs(User::factory()->create())->delete(route('inventory.delete', $product))
+        $this->actingAs(User::factory()->admin()->create())->delete(route('inventory.delete', $product))
             ->assertSessionHas('error', 'This product has sales or stock history. Archive it to remove it from Inactive products.');
 
         $this->assertDatabaseHas('products', ['id' => $product->id]);
@@ -100,7 +100,7 @@ class ProductTest extends TestCase
         $inactive = route('inventory.index', ['tab' => 'inactive']);
         $archived = route('inventory.index', ['tab' => 'archived']);
 
-        $this->actingAs(User::factory()->create())->get($inactive)
+        $this->actingAs(User::factory()->admin()->create())->get($inactive)
             ->assertSee(route('inventory.archive', $product), false)
             ->assertDontSee(route('inventory.delete', $product), false);
 
@@ -124,7 +124,7 @@ class ProductTest extends TestCase
     {
         $product = Product::factory()->create(['is_active' => true]);
 
-        $this->actingAs(User::factory()->create())->patch(route('inventory.archive', $product))
+        $this->actingAs(User::factory()->admin()->create())->patch(route('inventory.archive', $product))
             ->assertSessionHas('error', 'Only inactive products can be archived.');
 
         $this->assertDatabaseHas('products', ['id' => $product->id, 'archived_at' => null, 'is_active' => true]);
@@ -133,7 +133,7 @@ class ProductTest extends TestCase
     public function test_photos_are_saved_when_creating_a_product(): void
     {
         Storage::fake('public');
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $category = Category::factory()->create();
         $primaryUpload = UploadedFile::fake()->image('a.jpg');
 
@@ -161,7 +161,7 @@ class ProductTest extends TestCase
     public function test_editing_appends_photos_and_keeps_the_primary(): void
     {
         Storage::fake('public');
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $category = Category::factory()->create();
         $product = Product::factory()->for($category)->create(['sku' => 'DR-1']);
         $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
@@ -181,7 +181,7 @@ class ProductTest extends TestCase
         $product = Product::factory()->create(['sku' => 'DR-1']);
         $old = $product->images()->create(['storage_path' => 'products/missing.jpg', 'url' => 'storage/products/missing.jpg', 'is_primary' => true]);
 
-        $this->actingAs(User::factory()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
             'images' => [UploadedFile::fake()->image('replacement.jpg')],
         ]))->assertRedirect(route('inventory.show', $product));
 
@@ -193,7 +193,7 @@ class ProductTest extends TestCase
     public function test_non_image_uploads_are_rejected(): void
     {
         Storage::fake('public');
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $category = Category::factory()->create();
 
         $this->actingAs($user)->post(route('inventory.store'), $this->payload($category, [
@@ -211,7 +211,7 @@ class ProductTest extends TestCase
         $kept = $product->images()->create(['storage_path' => 'products/keep.jpg', 'url' => 'storage/products/keep.jpg', 'is_primary' => false]);
         Storage::disk('public')->put($removed->storage_path, 'old photo');
         Storage::disk('public')->put($kept->storage_path, 'kept photo');
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
         $this->get(route('inventory.edit', $product))->assertOk()->assertSee('name="remove_images[]"', false);
 
         $this->put(route('inventory.update', $product), $this->payload($product->category, ['remove_images' => [$removed->id]]))
@@ -229,7 +229,7 @@ class ProductTest extends TestCase
         $product = Product::factory()->create(['sku' => 'DR-1']);
         $image = $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
         Storage::disk('public')->put($image->storage_path, 'old photo');
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
 
         $this->put(route('inventory.update', $product), $this->payload($product->category, ['remove_images' => [$image->id]]))
             ->assertRedirect(route('inventory.show', $product));
@@ -253,7 +253,7 @@ class ProductTest extends TestCase
         $image = $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
         Storage::disk('public')->put($image->storage_path, 'old photo');
 
-        $this->actingAs(User::factory()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
             'remove_images' => [$image->id],
             'images' => [UploadedFile::fake()->image('new.jpg')],
         ]))->assertRedirect(route('inventory.show', $product));
@@ -272,7 +272,7 @@ class ProductTest extends TestCase
         $image = $other->images()->create(['storage_path' => 'products/other.jpg', 'url' => 'storage/products/other.jpg', 'is_primary' => true]);
         Storage::disk('public')->put($image->storage_path, 'other photo');
 
-        $this->actingAs(User::factory()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
             'remove_images' => [$image->id],
         ]))->assertSessionHasErrors('remove_images.0');
 
@@ -287,7 +287,7 @@ class ProductTest extends TestCase
         $image = $product->images()->create(['storage_path' => 'products/keep.jpg', 'url' => 'storage/products/keep.jpg', 'is_primary' => true]);
         Storage::disk('public')->put($image->storage_path, 'kept photo');
 
-        $this->actingAs(User::factory()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
             'name' => '', 'remove_images' => [$image->id],
         ]))->assertSessionHasErrors('name');
 
@@ -297,7 +297,7 @@ class ProductTest extends TestCase
 
     public function test_saving_a_product_as_inactive_shows_it_on_the_first_inactive_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $category = Category::factory()->create();
         $product = Product::factory()->for($category)->create(['sku' => 'DR-1', 'is_active' => true]);
         Product::factory()->count(10)->for($category)->create([
@@ -319,7 +319,7 @@ class ProductTest extends TestCase
 
     public function test_creating_an_inactive_product_opens_the_inactive_tab(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $category = Category::factory()->create();
         $inactive = route('inventory.index', ['tab' => 'inactive']);
 
@@ -335,7 +335,7 @@ class ProductTest extends TestCase
     {
         $product = Product::factory()->create(['is_active' => true, 'status' => 'active']);
 
-        $this->actingAs(User::factory()->create())->delete(route('inventory.destroy', $product))
+        $this->actingAs(User::factory()->admin()->create())->delete(route('inventory.destroy', $product))
             ->assertRedirect(route('inventory.index', ['tab' => 'inactive']));
 
         $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => false, 'status' => 'inactive']);
@@ -343,7 +343,7 @@ class ProductTest extends TestCase
 
     public function test_low_stock_level_is_editable(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $category = Category::factory()->create();
         $product = Product::factory()->for($category)->create(['sku' => 'DR-1', 'minimum_stock' => 5]);
 
@@ -361,7 +361,7 @@ class ProductTest extends TestCase
 
     public function test_product_page_has_no_placeholder_content(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['description' => null]);
 
         $this->actingAs($user)->get(route('inventory.show', $product))
@@ -373,7 +373,7 @@ class ProductTest extends TestCase
 
     public function test_inventory_list_shows_its_header_actions(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         // Buttons in the page header's "actions" slot used to be dropped
         $this->actingAs($user)->get(route('inventory.index'))
@@ -384,7 +384,7 @@ class ProductTest extends TestCase
 
     public function test_inventory_filters_by_category_and_price(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $brakes = Category::factory()->create();
         $tires = Category::factory()->create();
         Product::factory()->for($brakes)->create(['sku' => 'CHEAP-1', 'price' => 50]);

@@ -14,7 +14,7 @@ class CurrencyTest extends TestCase
 
     public function test_prices_are_shown_in_pesos(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         Product::factory()->create(['price' => 1234.5]);
 
         $this->actingAs($user)->get(route('inventory.index'))
@@ -25,7 +25,7 @@ class CurrencyTest extends TestCase
 
     public function test_settings_page_has_no_currency_choice(): void
     {
-        $this->actingAs(User::factory()->create())->get(route('settings.index'))
+        $this->actingAs(User::factory()->admin()->create())->get(route('settings.index'))
             ->assertOk()
             ->assertDontSee('name="currency"', false)
             ->assertDontSee('US dollar');

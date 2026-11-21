@@ -22,7 +22,7 @@ class SaleTest extends TestCase
 
     public function test_deleting_a_sale_reverses_its_stock_and_financial_effects_once(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['quantity' => 10, 'price' => 100]);
         $service = app(SaleService::class);
         $sale = $service->createSale(['items' => [['product_id' => $product->id, 'quantity' => 2]]], $user->id);
@@ -44,7 +44,7 @@ class SaleTest extends TestCase
 
     public function test_deleting_an_exchange_reverses_both_recorded_stock_changes(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $returned = Product::factory()->create(['quantity' => 3]);
         $replacement = Product::factory()->create(['quantity' => 8]);
         $exchange = app(SaleService::class)->createReturn([
@@ -61,7 +61,7 @@ class SaleTest extends TestCase
 
     public function test_deleting_a_defective_return_does_not_change_stock(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['quantity' => 4]);
         $return = app(SaleService::class)->createReturn([
             'type' => 'return', 'product_id' => $product->id, 'quantity' => 2,
@@ -78,7 +78,7 @@ class SaleTest extends TestCase
 
     public function test_deletion_is_blocked_if_reversing_a_return_would_make_stock_negative(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['name' => 'Brake pad', 'quantity' => 0]);
         $service = app(SaleService::class);
         $return = $service->createReturn([
@@ -103,7 +103,7 @@ class SaleTest extends TestCase
         $sale = Sale::factory()->create();
         $item = SaleItem::factory()->for($sale)->create(['product_id' => null, 'service_id' => Service::factory(), 'commission' => 50]);
 
-        $this->actingAs(User::factory()->create())->delete(route('sales.destroy', $sale))->assertSessionHas('success');
+        $this->actingAs(User::factory()->admin()->create())->delete(route('sales.destroy', $sale))->assertSessionHas('success');
 
         $this->assertDatabaseMissing('sale_items', ['id' => $item->id]);
         $this->assertDatabaseMissing('sales', ['id' => $sale->id]);
@@ -120,7 +120,7 @@ class SaleTest extends TestCase
 
     public function test_new_sale_page_ships_its_cart_script(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         // The cart logic is pushed to the 'scripts' stack. The layout once had no
         // @stack('scripts'), so the script was dropped and the page couldn't sell anything.
@@ -132,7 +132,7 @@ class SaleTest extends TestCase
 
     public function test_part_search_results_are_not_clipped_by_their_card(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $html = $this->actingAs($user)->get(route('sales.create'))->assertOk()->getContent();
 
@@ -146,7 +146,7 @@ class SaleTest extends TestCase
 
     public function test_new_sale_page_preselects_a_product_from_the_query_string(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['sku' => 'BP-4402']);
 
         // Expect exactly what the view's @js() emits for this product
@@ -159,7 +159,7 @@ class SaleTest extends TestCase
 
     public function test_a_parts_sale_records_the_typed_customer_and_settings_tax(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         StoreSetting::getSettings()->update(['tax_rate' => 0.12]);
         $product = Product::factory()->create(['price' => 100, 'quantity' => 5]);
 
@@ -180,7 +180,7 @@ class SaleTest extends TestCase
 
     public function test_a_sale_can_include_labor_with_employee_and_commission(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         StoreSetting::getSettings()->update(['tax_rate' => 0]);
         $mechanic = Employee::factory()->commission()->create();
         $service = Service::factory()->create(['name' => 'Oil change', 'price' => 15, 'default_commission' => 5]);
@@ -212,7 +212,7 @@ class SaleTest extends TestCase
 
     public function test_a_labor_only_sale_is_allowed_but_an_empty_one_is_not(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $service = Service::factory()->create();
 
         $this->actingAs($user)->post(route('sales.store'), [
@@ -227,7 +227,7 @@ class SaleTest extends TestCase
 
     public function test_labor_can_be_sold_without_a_saved_service(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         StoreSetting::getSettings()->update(['tax_rate' => 0.12]);
 
         $this->actingAs($user)->get(route('sales.create'))
@@ -256,7 +256,7 @@ class SaleTest extends TestCase
 
     public function test_custom_labor_can_accompany_parts_and_record_employee_commission(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $employee = Employee::factory()->commission()->create();
         $product = Product::factory()->create(['price' => 100, 'quantity' => 3]);
         StoreSetting::getSettings()->update(['tax_rate' => 0]);
@@ -278,7 +278,7 @@ class SaleTest extends TestCase
 
     public function test_custom_labor_rejects_missing_or_negative_prices_and_invalid_services(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
 
         foreach ([['commission' => 0], ['price' => -1, 'commission' => 0]] as $labor) {
             $this->post(route('sales.store'), ['services' => [$labor]])->assertSessionHasErrors('services.0.price');
@@ -291,7 +291,7 @@ class SaleTest extends TestCase
 
     public function test_receipt_shows_real_order_details_only(): void
     {
-        $user = User::factory()->create(['name' => 'Rhea Santos']);
+        $user = User::factory()->admin()->create(['name' => 'Rhea Santos']);
         $sale = Sale::factory()->cancelled()->create(['created_by' => $user->id]);
         SaleItem::factory()->for($sale)->create();
 
@@ -307,7 +307,7 @@ class SaleTest extends TestCase
 
     public function test_status_tab_still_filters_when_searching(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $sale = Sale::factory()->cancelled()->create(['order_number' => 'ORD-777', 'created_by' => $user->id]);
         $link = route('sales.show', $sale);
 
@@ -323,7 +323,7 @@ class SaleTest extends TestCase
 
     public function test_sales_can_be_searched_by_customer_name_and_filtered_by_date(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $old = Sale::factory()->create(['customer_name' => 'Ana Reyes', 'created_by' => $user->id, 'created_at' => '2026-01-10 10:00:00']);
         $new = Sale::factory()->create(['customer_name' => 'Ana Reyes', 'created_by' => $user->id, 'created_at' => '2026-03-10 10:00:00']);
 
@@ -335,7 +335,7 @@ class SaleTest extends TestCase
 
     public function test_return_and_exchange_tabs_filter_transactions_and_exports_by_type(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         $sale = Sale::factory()->create(['created_by' => $user->id]);
         $return = Sale::factory()->create(['type' => 'return', 'created_by' => $user->id]);
         $exchange = Sale::factory()->create(['type' => 'exchange', 'created_by' => $user->id]);
@@ -359,7 +359,7 @@ class SaleTest extends TestCase
 
     public function test_sales_export_is_an_excel_ready_csv_limited_to_the_date_range(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
         Sale::factory()->create(['order_number' => 'ORD-JAN', 'customer_name' => 'Ana', 'total' => 108, 'created_by' => $user->id, 'created_at' => '2026-01-15 09:00:00']);
         Sale::factory()->create(['order_number' => 'ORD-FEB', 'customer_name' => 'Ben', 'total' => 216, 'created_by' => $user->id, 'created_at' => '2026-02-15 09:00:00']);
 

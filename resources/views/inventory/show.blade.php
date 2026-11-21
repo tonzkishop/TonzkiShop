@@ -1,14 +1,16 @@
 <x-app-layout>
     @php
-        $margin = $product->price > 0 ? ($product->price - $product->cost) / $product->price * 100 : 0;
+        $margin = auth()->user()->can('manage-shop') && $product->price > 0 ? ($product->price - $product->cost) / $product->price * 100 : 0;
         $images = $product->images;
     @endphp
 
     <x-page-header :title="$product->name" :subtitle="($product->category->name ?? 'Uncategorized').' · SKU '.$product->sku" :back="route('inventory.index')" back-label="Inventory">
+        @can('manage-shop')
         <x-button variant="secondary" :href="route('inventory.edit', $product)">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
             Edit
         </x-button>
+        @endcan
         @if ($product->quantity > 0)
             <x-button :href="route('sales.create', ['product' => $product->sku])">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
@@ -46,7 +48,9 @@
                 <div class="aspect-[4/3] m-4 rounded-lg t-surface border border-dashed t-border flex flex-col items-center justify-center text-center p-6">
                     <svg class="w-10 h-10 t-text-muted mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                     <p class="text-sm font-medium t-text-heading">No photos yet</p>
-                    <a href="{{ route('inventory.edit', $product) }}" class="mt-1 text-sm t-link">Add photos from Edit</a>
+                    @can('manage-shop')
+                        <a href="{{ route('inventory.edit', $product) }}" class="mt-1 text-sm t-link">Add photos from Edit</a>
+                    @endcan
                 </div>
             @endif
         </x-card>
@@ -68,6 +72,7 @@
                         <div class="mt-1 text-xl font-semibold t-text-heading tabular-nums">{{ number_format($product->quantity) }}</div>
                         <div class="text-xs t-text-muted">min {{ $product->minimum_stock }}</div>
                     </div>
+                    @can('manage-shop')
                     <div class="rounded-lg border t-border p-3">
                         <div class="text-xs t-text-muted">Sold</div>
                         <div class="mt-1 text-xl font-semibold t-text-heading tabular-nums">{{ number_format($soldCount ?? 0) }}</div>
@@ -83,6 +88,7 @@
                         <div class="mt-1 text-xl font-semibold tabular-nums {{ $margin >= 0 ? 't-success' : 't-danger' }}">{{ number_format($margin, 1) }}%</div>
                         <div class="text-xs t-text-muted">@money($product->price - $product->cost) each</div>
                     </div>
+                    @endcan
                 </div>
 
                 @if ($product->quantity <= $product->minimum_stock)
@@ -115,6 +121,7 @@
                         <dt class="t-dl-term">Category</dt>
                         <dd class="t-dl-value">{{ $product->category->name ?? 'Uncategorized' }}</dd>
                     </div>
+                    @can('manage-shop')
                     <div class="t-dl-row">
                         <dt class="t-dl-term">Supplier</dt>
                         <dd class="t-dl-value">
@@ -129,6 +136,7 @@
                             @endif
                         </dd>
                     </div>
+                    @endcan
                     <div class="t-dl-row">
                         <dt class="t-dl-term">SKU</dt>
                         <dd class="t-dl-value font-mono text-sm">{{ $product->sku }}</dd>

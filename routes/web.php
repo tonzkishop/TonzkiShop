@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Route;
 // Guests are sent on to the login page by the dashboard's auth middleware.
 Route::redirect('/', '/dashboard');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'can:access-shop'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // API Search Routes (Used for Sales and global search)
@@ -27,41 +27,44 @@ Route::middleware('auth')->group(function () {
 
     // Inventory
     Route::get('/product-photos/{filename}', ProductPhotoController::class);
-    Route::delete('/inventory/{product}/permanent', [ProductController::class, 'permanentlyDelete'])->name('inventory.delete');
-    Route::patch('/inventory/{product}/reactivate', [ProductController::class, 'reactivate'])->name('inventory.reactivate');
-    Route::patch('/inventory/{product}/archive', [ProductController::class, 'archive'])->name('inventory.archive');
-    Route::patch('/inventory/{product}/restore', [ProductController::class, 'restore'])->name('inventory.restore');
+    Route::delete('/inventory/{product}/permanent', [ProductController::class, 'permanentlyDelete'])->middleware('can:manage-shop')->name('inventory.delete');
+    Route::patch('/inventory/{product}/reactivate', [ProductController::class, 'reactivate'])->middleware('can:manage-shop')->name('inventory.reactivate');
+    Route::patch('/inventory/{product}/archive', [ProductController::class, 'archive'])->middleware('can:manage-shop')->name('inventory.archive');
+    Route::patch('/inventory/{product}/restore', [ProductController::class, 'restore'])->middleware('can:manage-shop')->name('inventory.restore');
     Route::resource('inventory', ProductController::class)->parameters([
         'inventory' => 'product',
-    ]);
-    Route::get('/inventory/export/csv', [ProductController::class, 'export'])->name('inventory.export');
+    ])->middlewareFor(['create', 'store', 'edit', 'update', 'destroy'], 'can:manage-shop');
+    Route::get('/inventory/export/csv', [ProductController::class, 'export'])->middleware('can:manage-shop')->name('inventory.export');
 
     // Sales (export is registered before the resource so "export" isn't read as a sale ID)
-    Route::get('/sales/export', [SaleController::class, 'export'])->name('sales.export');
+    Route::get('/sales/export', [SaleController::class, 'export'])->middleware('can:manage-shop')->name('sales.export');
     Route::get('/sales/returns/create', [SaleController::class, 'createReturn'])->name('sales.returns.create');
     Route::post('/sales/returns', [SaleController::class, 'storeReturn'])->name('sales.returns.store');
-    Route::resource('sales', SaleController::class)->except(['edit', 'update']);
+    Route::resource('sales', SaleController::class)->except(['edit', 'update'])
+        ->middlewareFor('destroy', 'can:manage-shop');
 
-    // Services (labor) offered by the shop
-    Route::resource('services', ServiceController::class)->except(['show']);
+    Route::middleware('can:manage-shop')->group(function () {
+        // Services (labor) offered by the shop
+        Route::resource('services', ServiceController::class)->except(['show']);
 
-    // Suppliers (destroy deactivates; reactivate brings one back)
-    Route::patch('/suppliers/{supplier}/reactivate', [SupplierController::class, 'reactivate'])->name('suppliers.reactivate');
-    Route::delete('/suppliers/{supplier}/remove', [SupplierController::class, 'remove'])->name('suppliers.remove');
-    Route::resource('suppliers', SupplierController::class);
+        // Suppliers (destroy deactivates; reactivate brings one back)
+        Route::patch('/suppliers/{supplier}/reactivate', [SupplierController::class, 'reactivate'])->name('suppliers.reactivate');
+        Route::delete('/suppliers/{supplier}/remove', [SupplierController::class, 'remove'])->name('suppliers.remove');
+        Route::resource('suppliers', SupplierController::class);
 
-    // Employees and their pay (payroll before the resource, same reason as sales export)
-    Route::get('/employees/payroll', [EmployeeController::class, 'payroll'])->name('employees.payroll');
-    Route::patch('/employees/{employee}/reactivate', [EmployeeController::class, 'reactivate'])->name('employees.reactivate');
-    Route::delete('/employees/{employee}/remove', [EmployeeController::class, 'remove'])->name('employees.remove');
-    Route::resource('employees', EmployeeController::class);
+        // Employees and their pay (payroll before the resource, same reason as sales export)
+        Route::get('/employees/payroll', [EmployeeController::class, 'payroll'])->name('employees.payroll');
+        Route::patch('/employees/{employee}/reactivate', [EmployeeController::class, 'reactivate'])->name('employees.reactivate');
+        Route::delete('/employees/{employee}/remove', [EmployeeController::class, 'remove'])->name('employees.remove');
+        Route::resource('employees', EmployeeController::class);
 
-    // Reports
-    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+        // Reports
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
 
-    // Settings
-    Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
-    Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+        // Settings
+        Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
+        Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+    });
 
     // Profile
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

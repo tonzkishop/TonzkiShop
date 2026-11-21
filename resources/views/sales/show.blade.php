@@ -142,6 +142,7 @@
                             <dd class="t-text-heading">{{ $sale->purchase_date?->format('M j, Y') }}</dd>
                         </div>
                     @endif
+                    @can('manage-shop')
                     @php $commission = $sale->items->sum('commission'); @endphp
                     @if ($commission > 0)
                         <div class="flex justify-between gap-4" data-print-hide>
@@ -149,6 +150,7 @@
                             <dd class="t-text-heading tabular-nums">@money($commission)</dd>
                         </div>
                     @endif
+                    @endcan
                     <div class="flex justify-between gap-4">
                         <dt class="t-text-muted">Items</dt>
                         <dd class="t-text-heading tabular-nums">{{ $sale->items->sum(fn ($item) => abs($item->quantity)) }}</dd>
