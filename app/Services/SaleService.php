@@ -240,6 +240,9 @@ class SaleService
                 'order_number' => $this->generateOrderNumber($type === 'exchange' ? 'EXC' : 'RET'),
                 'type' => $type,
                 'customer_name' => $this->clean($data['customer_name'] ?? null),
+                'customer_phone' => $this->clean(array_key_exists('customer_phone', $data)
+                    ? $data['customer_phone']
+                    : $originalItem?->sale->customer_phone),
                 'subtotal' => $subtotal,
                 'tax_rate' => $taxRate,
                 'tax_amount' => $taxAmount,

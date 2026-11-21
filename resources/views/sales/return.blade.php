@@ -23,6 +23,9 @@
                             <x-field label="Customer name" for="customer_name" hint="Optional — leave blank for a walk-in.">
                                 <input id="customer_name" type="text" name="customer_name" value="{{ old('customer_name', $saleItem?->sale->customer_name) }}" maxlength="255" placeholder="e.g. Juan Dela Cruz" class="t-input t-control" autocomplete="off">
                             </x-field>
+                            <x-field label="Phone" for="customer_phone">
+                                <input id="customer_phone" type="tel" name="customer_phone" value="{{ old('customer_phone', $saleItem?->sale->customer_phone) }}" maxlength="50" placeholder="e.g. 0917 123 4567" class="t-input t-control" autocomplete="off">
+                            </x-field>
                             <x-field label="Purchase date" for="purchase_date" :required="true">
                                 <input id="purchase_date" type="date" name="purchase_date" x-model="purchaseDate" :min="listedOn" max="{{ now()->toDateString() }}" class="t-input t-control" @readonly($saleItem) required>
                                 <p x-show="listedOn && ! dateTooEarly" style="display: none;" class="t-field-hint" x-text="'Earliest: ' + formatDate(listedOn) + ', when ' + returned.selected?.name + ' was added.'"></p>

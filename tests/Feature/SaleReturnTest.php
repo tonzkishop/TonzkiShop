@@ -10,11 +10,80 @@ use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\ReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class SaleReturnTest extends TestCase
 {
     use RefreshDatabase;
+
+    #[TestWith(['return', 'staff'])]
+    #[TestWith(['exchange', 'staff'])]
+    #[TestWith(['return', 'admin'])]
+    #[TestWith(['exchange', 'admin'])]
+    public function test_returns_and_exchanges_keep_the_original_customer_phone(string $type, string $role): void
+    {
+        $user = User::factory()->create(['role' => $role]);
+        $sale = Sale::factory()->create(['created_by' => $user->id, 'customer_phone' => '0917 123 4567']);
+        $item = SaleItem::factory()->for($sale)->create();
+        $this->actingAs($user);
+
+        $this->get(route('sales.returns.create', ['sale_item_id' => $item->id, 'type' => $type]))
+            ->assertOk()->assertSee('name="customer_phone" value="0917 123 4567"', false);
+        $this->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
+            'type' => $type,
+            'product_id' => $item->product_id,
+            'exchange_product_id' => $item->product_id,
+            'purchase_date' => $sale->created_at->toDateString(),
+            'reason' => 'change_of_mind',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $adjustment = Sale::where('type', $type)->firstOrFail();
+        $this->assertSame('0917 123 4567', $adjustment->customer_phone);
+        $this->assertSame('0917 123 4567', $sale->fresh()->customer_phone);
+        $this->get(route('sales.show', $adjustment))->assertOk()->assertSee('0917 123 4567');
+        $this->get(route('sales.index', ['status' => $type]))->assertOk()->assertSee('0917 123 4567');
+    }
+
+    #[TestWith(['return', '  +63 917 765 4321  ', '+63 917 765 4321'])]
+    #[TestWith(['exchange', '  +63 917 765 4321  ', '+63 917 765 4321'])]
+    #[TestWith(['return', '', null])]
+    #[TestWith(['exchange', null, null])]
+    public function test_returns_and_exchanges_save_the_phone_entered_on_the_form(string $type, ?string $phone, ?string $expected): void
+    {
+        $sale = Sale::factory()->create(['customer_phone' => '0917 123 4567']);
+        $item = SaleItem::factory()->for($sale)->create();
+
+        $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
+            'type' => $type,
+            'customer_phone' => $phone,
+            'product_id' => $item->product_id,
+            'exchange_product_id' => $item->product_id,
+            'purchase_date' => $sale->created_at->toDateString(),
+            'reason' => 'change_of_mind',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('sales', ['type' => $type, 'customer_phone' => $expected]);
+        $this->assertSame('0917 123 4567', $sale->fresh()->customer_phone);
+    }
+
+    public function test_returns_validate_the_customer_phone(): void
+    {
+        $item = SaleItem::factory()->create();
+
+        $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
+            'type' => 'return',
+            'customer_phone' => str_repeat('1', 51),
+            'product_id' => $item->product_id,
+            'purchase_date' => $item->sale->created_at->toDateString(),
+            'reason' => 'change_of_mind',
+        ])->assertSessionHasErrors('customer_phone');
+
+        $this->assertSame(0, Sale::where('type', 'return')->count());
+    }
 
     public function test_returns_start_from_each_product_on_a_completed_sale(): void
     {
