@@ -4,21 +4,28 @@ namespace App\Http\Controllers;
 
 use App\Models\StoreSetting;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class SettingController extends Controller
 {
-    public function index()
+    public function index(Request $request): View
     {
-        $settings = StoreSetting::getSettings();
+        $settings = $request->user()->can('manage-shop') ? StoreSetting::getSettings() : null;
+        $notificationPreferences = $request->user()->notification_preferences ?? [];
 
-        return view('settings.index', compact('settings'));
+        return view('settings.index', compact('settings', 'notificationPreferences'));
     }
 
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
+        if ($request->user()->cannot('manage-shop')) {
+            return $this->updatePersonalPreferences($request);
+        }
+
         $validated = $request->validate([
             'store_name' => 'required|string|max:255',
             'business_email' => 'nullable|email|max:255',
@@ -40,13 +47,37 @@ class SettingController extends Controller
         $validated['tax_rate'] = round($validated['tax_rate'] / 100, 4);
 
         // Set un-checked booleans to false
-        $validated['low_stock_alerts'] = $request->has('low_stock_alerts');
-        $validated['weekly_sales_summary'] = $request->has('weekly_sales_summary');
-        $validated['auto_archive_orders'] = $request->has('auto_archive_orders');
+        $validated['low_stock_alerts'] = $request->boolean('low_stock_alerts');
+        $validated['weekly_sales_summary'] = $request->boolean('weekly_sales_summary');
+        $validated['auto_archive_orders'] = $request->boolean('auto_archive_orders');
 
         $settings = StoreSetting::getSettings();
         $settings->update($validated);
 
         return redirect()->route('settings.index')->with('success', 'Settings updated successfully.');
+    }
+
+    private function updatePersonalPreferences(Request $request): RedirectResponse
+    {
+        abort_if($request->hasAny([
+            'store_name', 'business_email', 'address', 'tax_rate', 'timezone',
+            'weekly_sales_summary', 'auto_archive_orders', 'role', 'is_active',
+        ]), 403);
+
+        $validated = $request->validate([
+            'low_stock_alerts' => ['sometimes', 'boolean'],
+            'transaction_alerts' => ['sometimes', 'boolean'],
+            'theme' => ['sometimes', 'string', Rule::in(User::THEMES)],
+            'accent' => ['sometimes', 'string', Rule::in(User::ACCENTS)],
+        ]);
+
+        $request->user()->fill(Arr::only($validated, ['theme', 'accent']));
+        $request->user()->notification_preferences = [
+            'low_stock_alerts' => $request->boolean('low_stock_alerts'),
+            'transaction_alerts' => $request->boolean('transaction_alerts'),
+        ];
+        $request->user()->save();
+
+        return redirect()->route('settings.index')->with('success', 'Your preferences and appearance were saved.');
     }
 }

@@ -78,6 +78,10 @@ class NotificationService
             ]);
         }
 
-        return $alerts;
+        $preferences = $user?->notification_preferences ?? [];
+
+        return $alerts->filter(fn (array $alert): bool => $preferences[
+            $alert['icon'] === 'stock' ? 'low_stock_alerts' : 'transaction_alerts'
+        ] ?? true)->values();
     }
 }

@@ -45,11 +45,11 @@ class RolePermissionsTest extends TestCase
             $this->patch(route($route, $product))->assertForbidden();
         }
 
-        foreach (['services.index', 'employees.payroll', 'reports.index', 'settings.index', 'register', 'inventory.export', 'sales.export'] as $route) {
+        foreach (['services.index', 'employees.payroll', 'reports.index', 'register', 'inventory.export', 'sales.export'] as $route) {
             $this->get(route($route))->assertForbidden();
         }
 
-        $this->put(route('settings.update'), [])->assertForbidden();
+        $this->put(route('settings.update'), ['store_name' => 'Unauthorized change'])->assertForbidden();
         $this->post(route('register.store'), ['role' => 'admin'])->assertForbidden();
         $this->delete(route('inventory.delete', $product))->assertForbidden();
         $this->delete(route('sales.destroy', $sale))->assertForbidden();
@@ -72,7 +72,7 @@ class RolePermissionsTest extends TestCase
             ->assertDontSee(route('inventory.export'), false)
             ->assertDontSee(route('employees.index'), false)
             ->assertDontSee(route('reports.index'), false)
-            ->assertDontSee(route('settings.index'), false);
+            ->assertSee(route('settings.index'), false);
         $this->get(route('inventory.show', $product))->assertOk()
             ->assertDontSee('Unit cost')->assertDontSee('Margin')
             ->assertDontSee('61.37')->assertDontSee(route('inventory.edit', $product), false);

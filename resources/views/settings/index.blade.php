@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-page-header title="Settings" subtitle="Store details, regional preferences, and how the app looks.">
+    <x-page-header title="Settings" :subtitle="auth()->user()->can('manage-shop') ? 'Store details, regional preferences, and how the app looks.' : 'Your notification preferences and how the app looks.'">
         @can('create-user')
             <x-button :href="route('register')">Create account</x-button>
         @endcan
@@ -12,12 +12,19 @@
             'weekly_sales_summary' => ['Weekly sales summary', 'A recap of the week\'s sales and best sellers.'],
             'auto_archive_orders' => ['Auto-archive old orders', 'Tidy up completed orders after a while.'],
         ];
+        if (auth()->user()->cannot('manage-shop')) {
+            $toggles = [
+                'low_stock_alerts' => ['Low-stock alerts', 'Show low-stock and out-of-stock notifications.'],
+                'transaction_alerts' => ['Transaction alerts', 'Show notifications for your pending orders, returns, and exchanges.'],
+            ];
+        }
     @endphp
 
     <form method="POST" action="{{ route('settings.update') }}" x-data="{ dirty: false }" @input="dirty = true" @change="dirty = true">
         @csrf
         @method('PUT')
 
+        @can('manage-shop')
         <!-- Store profile -->
         <section class="{{ $section }}" aria-labelledby="store-heading">
             <div>
@@ -66,11 +73,13 @@
             </x-card>
         </section>
 
+        @endcan
+
         <!-- Notifications -->
         <section class="{{ $section }}" aria-labelledby="prefs-heading">
             <div>
                 <h2 id="prefs-heading" class="font-semibold t-text-heading">Preferences</h2>
-                <p class="mt-1 text-sm t-text-muted">Store-wide options for every staff account.</p>
+                <p class="mt-1 text-sm t-text-muted">{{ auth()->user()->can('manage-shop') ? 'Store-wide options for every staff account.' : 'Notification options for your account only.' }}</p>
             </div>
             <x-card class="lg:col-span-2" :flush="true">
                 @foreach ($toggles as $field => [$label, $hint])
@@ -79,7 +88,8 @@
                             <span class="block text-sm font-medium t-text-heading">{{ $label }}</span>
                             <span class="block text-sm t-text-muted">{{ $hint }}</span>
                         </span>
-                        <input id="{{ $field }}" type="checkbox" name="{{ $field }}" value="1" role="switch" class="t-switch" @checked(old($field, $settings->{$field}))>
+                        <input type="hidden" name="{{ $field }}" value="0">
+                        <input id="{{ $field }}" type="checkbox" name="{{ $field }}" value="1" role="switch" class="t-switch" @checked(old($field, auth()->user()->can('manage-shop') ? $settings->{$field} : ($notificationPreferences[$field] ?? true)))>
                     </label>
                 @endforeach
             </x-card>
