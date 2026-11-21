@@ -62,13 +62,6 @@
                             <span class="pointer-events-none absolute inset-y-0 right-0 pr-3 flex items-center text-sm t-text-muted">%</span>
                         </div>
                     </x-field>
-                    <x-field label="Timezone" for="timezone">
-                        <select id="timezone" name="timezone" class="t-input t-control">
-                            @foreach (['Asia/Manila' => 'Asia/Manila (PHT)', 'UTC' => 'UTC', 'America/New_York' => 'America/New_York (ET)'] as $tz => $label)
-                                <option value="{{ $tz }}" @selected(old('timezone', $settings->timezone) === $tz)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </x-field>
                 </div>
             </x-card>
         </section>

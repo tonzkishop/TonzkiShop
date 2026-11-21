@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-page-header :title="$supplier->name" :subtitle="'Supplier since '.$supplier->created_at->format('F Y')" :back="route('suppliers.index', $supplier->is_active ? [] : ['status' => 'inactive'])" back-label="Suppliers">
+    <x-page-header :title="$supplier->name" :subtitle="'Supplier since '.$supplier->created_at->copy()->setTimezone('Asia/Manila')->format('F Y')" :back="route('suppliers.index', $supplier->is_active ? [] : ['status' => 'inactive'])" back-label="Suppliers">
         <x-button variant="secondary" :href="route('suppliers.edit', $supplier)">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
             Edit
@@ -72,11 +72,11 @@
                 <dl class="mt-5 pt-4 border-t t-border-light space-y-2 text-sm">
                     <div class="flex justify-between gap-4">
                         <dt class="t-text-muted">Added</dt>
-                        <dd class="t-text-heading">{{ $supplier->created_at->format('M j, Y') }}</dd>
+                        <dd class="t-text-heading">{{ $supplier->created_at->copy()->setTimezone('Asia/Manila')->format('M j, Y') }}</dd>
                     </div>
                     <div class="flex justify-between gap-4">
                         <dt class="t-text-muted">Last updated</dt>
-                        <dd class="t-text-heading" title="{{ $supplier->updated_at->format('M j, Y g:i A') }}">{{ $supplier->updated_at->diffForHumans() }}</dd>
+                        <dd class="t-text-heading" title="{{ $supplier->updated_at->copy()->setTimezone('Asia/Manila')->format('M j, Y g:i A') }}">{{ $supplier->updated_at->diffForHumans() }}</dd>
                     </div>
                 </dl>
             </x-card>

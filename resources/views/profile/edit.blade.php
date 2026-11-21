@@ -13,7 +13,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <span class="t-tone-accent inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize">{{ $user->role ?? 'staff' }}</span>
-                <span class="text-xs t-text-muted">Member since {{ $user->created_at->format('M Y') }}</span>
+                <span class="text-xs t-text-muted">Member since {{ $user->created_at->copy()->setTimezone('Asia/Manila')->format('M Y') }}</span>
             </div>
         </div>
     </x-card>

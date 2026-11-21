@@ -147,7 +147,7 @@
                     </div>
                     <div class="t-dl-row">
                         <dt class="t-dl-term">Last updated</dt>
-                        <dd class="t-dl-value" title="{{ $product->updated_at->format('M d, Y g:i A') }}">{{ $product->updated_at->diffForHumans() }}</dd>
+                        <dd class="t-dl-value" title="{{ $product->updated_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}">{{ $product->updated_at->diffForHumans() }}</dd>
                     </div>
                 </dl>
             </x-card>

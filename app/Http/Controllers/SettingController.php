@@ -32,7 +32,6 @@ class SettingController extends Controller
             'address' => 'nullable|string',
             // Entered as a percentage (8 = 8%), stored as a fraction like sales.tax_rate
             'tax_rate' => 'required|numeric|min:0|max:100',
-            'timezone' => 'required|string|max:50',
             'low_stock_alerts' => 'boolean',
             'weekly_sales_summary' => 'boolean',
             'auto_archive_orders' => 'boolean',

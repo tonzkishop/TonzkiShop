@@ -102,7 +102,7 @@
                                 <tr>
                                     <td data-label="Service" class="t-text-heading font-medium">{{ $job->name }}</td>
                                     <td data-label="Order"><a href="{{ route('sales.show', $job->sale) }}" class="t-link">{{ $job->sale->order_number }}</a></td>
-                                    <td data-label="Date" class="whitespace-nowrap">{{ $job->sale->created_at->format('M j, Y') }}</td>
+                                    <td data-label="Date" class="whitespace-nowrap">{{ $job->sale->created_at->copy()->setTimezone('Asia/Manila')->format('M j, Y') }}</td>
                                     <td data-label="Charged" class="t-num whitespace-nowrap">@money($job->subtotal)</td>
                                     <td data-label="Commission" class="t-num font-semibold t-text-heading whitespace-nowrap">@money($job->commission)</td>
                                 </tr>

@@ -141,7 +141,7 @@
                                             <span class="{{ $sale->customer_name ? 't-text-heading' : 't-text-muted' }}">{{ $sale->customer_label }}</span>
                                         </div>
                                     </td>
-                                    <td data-label="Date" class="whitespace-nowrap" title="{{ $sale->created_at->format('M d, Y g:i A') }}">{{ $sale->created_at->diffForHumans() }}</td>
+                                    <td data-label="Date" class="whitespace-nowrap" title="{{ $sale->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}">{{ $sale->created_at->diffForHumans() }}</td>
                                     <td data-label="Status"><x-status-badge :status="$sale->status" /></td>
                                     <td data-label="Total" class="t-num font-semibold t-text-heading">@money($sale->total)</td>
                                 </tr>

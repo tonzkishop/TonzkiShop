@@ -111,8 +111,8 @@
                                     </div>
                                 </td>
                                 <td data-label="Date" class="whitespace-nowrap">
-                                    <div class="t-text-heading">{{ $sale->created_at->format('M d, Y') }}</div>
-                                    <div class="text-xs t-text-muted">{{ $sale->created_at->format('g:i A') }}</div>
+                                    <div class="t-text-heading">{{ $sale->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y') }}</div>
+                                    <div class="text-xs t-text-muted">{{ $sale->created_at->copy()->setTimezone('Asia/Manila')->format('g:i A') }}</div>
                                 </td>
                                 <td data-label="Status"><x-status-badge :status="$sale->status" /></td>
                                 <td data-label="Total" class="t-num font-semibold t-text-heading whitespace-nowrap">@money($sale->total)</td>
