@@ -51,6 +51,11 @@ class Employee extends Model
         return $this->hasMany(SaleItem::class);
     }
 
+    public function absences(): HasMany
+    {
+        return $this->hasMany(EmployeeAbsence::class);
+    }
+
     public function isCommission(): bool
     {
         return $this->pay_type === 'commission';

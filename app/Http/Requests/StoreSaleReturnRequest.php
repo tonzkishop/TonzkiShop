@@ -17,7 +17,7 @@ class StoreSaleReturnRequest extends FormRequest
         if ($this->filled('sale_item_id')) {
             $itemId = $this->input('sale_item_id');
             $item = is_scalar($itemId) ? SaleItem::with('sale')->find($itemId) : null;
-            abort_unless($item && $this->user()->can('view-sale', $item->sale), 404);
+            abort_unless($item?->sale && $this->user()->can('view-sale', $item->sale), 404);
         }
 
         return true;
@@ -51,7 +51,7 @@ class StoreSaleReturnRequest extends FormRequest
             function (Validator $validator) {
                 if ($this->filled('sale_item_id') && ! $validator->errors()->has('sale_item_id')) {
                     $item = SaleItem::with('sale')->find($this->input('sale_item_id'));
-                    if (! $item || ! $item->product_id || $item->quantity <= 0 || $item->sale->status !== 'completed' || $item->sale->isReturnOrExchange()) {
+                    if (! $item?->sale || ! $item->product_id || $item->quantity <= 0 || $item->sale->status !== 'completed' || $item->sale->isReturnOrExchange()) {
                         $validator->errors()->add('sale_item_id', 'Choose a product from a completed sale.');
                     } else {
                         if ((int) $this->input('product_id') !== $item->product_id) {

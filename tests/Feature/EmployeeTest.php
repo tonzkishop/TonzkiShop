@@ -122,4 +122,42 @@ class EmployeeTest extends TestCase
 
         $this->assertEqualsWithDelta(3142.0, $response->viewData('totals')['total'], 0.01);
     }
+
+    public function test_a_fixed_salary_absence_deducts_one_days_pay_and_can_be_cleared(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-01 10:00:00'));
+        $employee = Employee::factory()->create([
+            'salary' => 3100, 'pay_frequency' => 'monthly', 'hired_at' => '2026-09-01',
+        ]);
+        $this->actingAs(User::factory()->admin()->create());
+        $data = ['absent_on' => '2026-10-31'];
+        $period = ['from' => '2026-10-01', 'to' => '2026-10-31'];
+
+        $this->post(route('employees.absences.store', $employee), $data)->assertSessionHasNoErrors();
+        $this->post(route('employees.absences.store', $employee), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('employee_absences', 1);
+        $this->get(route('employees.show', ['employee' => $employee, ...$period]))->assertSee('Oct 31, 2026 · Absent');
+        $this->get(route('employees.payroll', $period))->assertViewHas('rows', fn ($rows) => $rows->first()['total'] === 3000.0);
+        $this->get(route('employees.payroll', ['from' => '2026-11-01', 'to' => '2026-11-30']))
+            ->assertViewHas('rows', fn ($rows) => $rows->first()['total'] === 3100.0);
+
+        $this->delete(route('employees.absences.destroy', $employee), $data)->assertSessionHas('success');
+        $this->assertDatabaseCount('employee_absences', 0);
+        $this->get(route('employees.payroll', $period))->assertViewHas('rows', fn ($rows) => $rows->first()['total'] === 3100.0);
+    }
+
+    public function test_attendance_changes_require_an_admin_and_a_fixed_salary_employee(): void
+    {
+        $fixed = Employee::factory()->create();
+        $commission = Employee::factory()->commission()->create();
+        $data = ['absent_on' => now('Asia/Manila')->toDateString()];
+
+        $this->actingAs(User::factory()->create(['role' => 'staff']))
+            ->post(route('employees.absences.store', $fixed), $data)->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())
+            ->post(route('employees.absences.store', $commission), $data)->assertNotFound();
+        $this->post(route('employees.absences.store', $fixed), ['absent_on' => now('Asia/Manila')->addDay()->toDateString()])
+            ->assertSessionHasErrors('absent_on');
+        $this->assertDatabaseCount('employee_absences', 0);
+    }
 }

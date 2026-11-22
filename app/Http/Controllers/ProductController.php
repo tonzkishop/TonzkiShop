@@ -149,6 +149,7 @@ class ProductController extends Controller
 
         $soldCount = $product->saleItems()->join('sales', 'sale_items.sale_id', '=', 'sales.id')
             ->where('sales.status', 'completed')
+            ->whereNull('sales.deleted_at')
             ->where('sales.created_at', '>=', now()->subDays(90))
             ->sum('sale_items.quantity');
 

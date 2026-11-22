@@ -104,9 +104,9 @@ class SaleTest extends TestCase
 
         $this->delete(route('sales.destroy', $sale))->assertRedirect(route('sales.index'))->assertSessionHas('success');
 
-        $this->assertDatabaseMissing('sales', ['id' => $sale->id]);
-        $this->assertDatabaseMissing('sale_items', ['sale_id' => $sale->id]);
-        $this->assertDatabaseMissing('inventory_movements', ['reference_type' => Sale::class, 'reference_id' => $sale->id]);
+        $this->assertSoftDeleted($sale);
+        $this->assertDatabaseHas('sale_items', ['sale_id' => $sale->id]);
+        $this->assertDatabaseHas('inventory_movements', ['reference_type' => Sale::class, 'reference_id' => $sale->id]);
         $this->assertSame(9, $product->fresh()->quantity);
         $this->assertDatabaseHas('sales', ['id' => $other->id]);
         $this->assertEqualsWithDelta((float) $other->total, app(ReportService::class)->salesReport()['net_revenue'], 0.001);
@@ -130,7 +130,7 @@ class SaleTest extends TestCase
 
         $this->assertSame(3, $returned->fresh()->quantity);
         $this->assertSame(8, $replacement->fresh()->quantity);
-        $this->assertDatabaseMissing('sales', ['id' => $exchange->id]);
+        $this->assertSoftDeleted($exchange);
     }
 
     public function test_deleting_a_defective_return_does_not_change_stock(): void
@@ -148,7 +148,7 @@ class SaleTest extends TestCase
 
         $this->assertSame(4, $product->fresh()->quantity);
         $this->assertSame(0, InventoryMovement::count());
-        $this->assertDatabaseMissing('sales', ['id' => $return->id]);
+        $this->assertSoftDeleted($return);
         $this->assertEqualsWithDelta((float) $item->sale->total, app(ReportService::class)->salesReport()['net_revenue'], 0.001);
     }
 
@@ -176,15 +176,16 @@ class SaleTest extends TestCase
         $this->assertEqualsWithDelta($before, app(ReportService::class)->salesReport()['net_revenue'], 0.001);
     }
 
-    public function test_deleting_service_only_sales_removes_the_commission_entry(): void
+    public function test_deleting_service_only_sales_excludes_the_commission_from_reports(): void
     {
         $sale = Sale::factory()->create();
         $item = SaleItem::factory()->for($sale)->create(['product_id' => null, 'service_id' => Service::factory(), 'commission' => 50]);
 
         $this->actingAs(User::factory()->admin()->create())->delete(route('sales.destroy', $sale))->assertSessionHas('success');
 
-        $this->assertDatabaseMissing('sale_items', ['id' => $item->id]);
-        $this->assertDatabaseMissing('sales', ['id' => $sale->id]);
+        $this->assertDatabaseHas('sale_items', ['id' => $item->id]);
+        $this->assertSoftDeleted($sale);
+        $this->assertSame(0.0, app(ReportService::class)->laborReport()['commission']);
     }
 
     public function test_guests_cannot_delete_sales(): void
@@ -194,6 +195,19 @@ class SaleTest extends TestCase
         $this->delete(route('sales.destroy', $sale))->assertRedirect(route('login'));
 
         $this->assertDatabaseHas('sales', ['id' => $sale->id]);
+    }
+
+    public function test_fixed_salary_employees_are_not_available_in_the_labor_picker(): void
+    {
+        $fixed = Employee::factory()->create(['name' => 'Fixed Salary Employee']);
+        $mechanic = Employee::factory()->commission()->create(['name' => 'Commission Mechanic']);
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->get(route('sales.create'))->assertSee($mechanic->name)->assertDontSee($fixed->name);
+        $this->post(route('sales.store'), [
+            'services' => [['description' => 'Labor', 'employee_id' => $fixed->id, 'price' => 100, 'commission' => 0]],
+        ])->assertSessionHasErrors('services.0.employee_id');
+        $this->assertDatabaseCount('sales', 0);
     }
 
     public function test_new_sale_page_ships_its_cart_script(): void
@@ -429,15 +443,17 @@ class SaleTest extends TestCase
         foreach (['return' => [$return, $exchange], 'exchange' => [$exchange, $return]] as $type => [$matching, $other]) {
             $this->actingAs($user)->get(route('sales.index', ['status' => $type]))
                 ->assertOk()
+                ->assertSee($type === 'return' ? 'Returned' : 'Exchanged')
                 ->assertSee(route('sales.show', $matching), false)
                 ->assertViewHas('sales', fn ($sales) => $sales->getCollection()->modelKeys() === [$matching->id])
                 ->assertDontSee('status=pending', false)
                 ->assertDontSee('status=cancelled', false)
-                ->assertViewHas('counts', ['all' => 3, 'completed' => 3, 'return' => 1, 'exchange' => 1]);
+                ->assertViewHas('counts', ['all' => 3, 'completed' => 1, 'return' => 1, 'exchange' => 1]);
 
             $csv = $this->get(route('sales.export', ['status' => $type]))->streamedContent();
 
             $this->assertStringContainsString($matching->order_number, $csv);
+            $this->assertStringContainsString($type === 'return' ? ',Returned,' : ',Exchanged,', $csv);
             $this->assertStringNotContainsString($other->order_number, $csv);
             $this->assertStringNotContainsString($sale->order_number, $csv);
         }

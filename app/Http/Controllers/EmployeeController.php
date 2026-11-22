@@ -59,7 +59,34 @@ class EmployeeController extends Controller
 
         $pay = $payroll->forPeriod($from, $to)->firstWhere('employee.id', $employee->id);
 
-        return view('employees.show', compact('employee', 'jobs', 'pay', 'from', 'to'));
+        $absences = $employee->absences()
+            ->whereBetween('absent_on', [$from->toDateString(), $to->toDateString()])
+            ->orderByDesc('absent_on')
+            ->get();
+
+        return view('employees.show', compact('employee', 'jobs', 'pay', 'absences', 'from', 'to'));
+    }
+
+    public function markAbsent(Request $request, Employee $employee): RedirectResponse
+    {
+        abort_if($employee->isCommission() || $employee->removed_at !== null, 404);
+
+        $rules = ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('Asia/Manila')->toDateString()];
+        if ($employee->hired_at) {
+            $rules[] = 'after_or_equal:'.$employee->hired_at->toDateString();
+        }
+
+        $employee->absences()->firstOrCreate($request->validate(['absent_on' => $rules]));
+
+        return back()->with('success', 'Absence recorded.');
+    }
+
+    public function clearAbsence(Request $request, Employee $employee): RedirectResponse
+    {
+        $data = $request->validate(['absent_on' => 'required|date_format:Y-m-d']);
+        $employee->absences()->where('absent_on', $data['absent_on'])->delete();
+
+        return back()->with('success', 'Absence cleared.');
     }
 
     public function edit(Employee $employee)
@@ -167,8 +194,9 @@ class EmployeeController extends Controller
      */
     private function period(Request $request): array
     {
-        $from = $this->date($request->query('from')) ?? now()->startOfMonth();
-        $to = $this->date($request->query('to')) ?? now()->endOfMonth();
+        $today = now('Asia/Manila')->toDateString();
+        $from = $this->date($request->query('from')) ?? Carbon::parse($today)->startOfMonth();
+        $to = $this->date($request->query('to')) ?? Carbon::parse($today)->endOfMonth();
 
         return $from->gt($to) ? [$to, $from] : [$from, $to];
     }

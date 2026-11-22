@@ -47,13 +47,14 @@ class SaleItem extends Model
 
     public function returns(): HasMany
     {
-        return $this->hasMany(self::class, 'original_sale_item_id')->where('quantity', '<', 0);
+        return $this->hasMany(self::class, 'original_sale_item_id')->where('quantity', '<', 0)
+            ->whereHas('sale', fn (Builder $query) => $query->where('status', 'completed'));
     }
 
     public function getReturnableQuantityAttribute(): int
     {
-        $returned = array_key_exists('returns_sum_quantity', $this->getAttributes())
-            ? $this->returns_sum_quantity
+        $returned = $this->relationLoaded('returns')
+            ? $this->returns->sum('quantity')
             : $this->returns()->sum('quantity');
 
         return max(0, $this->quantity + (int) $returned);

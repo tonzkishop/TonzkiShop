@@ -69,6 +69,36 @@
                 </dl>
             </x-card>
 
+            @if ((! $employee->isCommission() && ! $employee->removed_at) || $absences->isNotEmpty())
+                <x-card title="Attendance">
+                    @if (($pay['absence_deduction'] ?? 0) > 0)
+                        <p class="mb-3 text-sm t-text-muted">Deducted from pay this period: @money($pay['absence_deduction'])</p>
+                    @endif
+                    @if (! $employee->isCommission() && ! $employee->removed_at)
+                        <form action="{{ route('employees.absences.store', $employee) }}" method="POST" class="space-y-3">
+                            @csrf
+                            <x-field label="Absence date" for="absent_on" :required="true">
+                                <input type="date" name="absent_on" id="absent_on" value="{{ old('absent_on', now('Asia/Manila')->toDateString()) }}" max="{{ now('Asia/Manila')->toDateString() }}" class="t-input t-control" required>
+                            </x-field>
+                            <x-button type="submit" variant="secondary" size="sm">Mark absent</x-button>
+                        </form>
+                    @endif
+                    @forelse ($absences as $absence)
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <span>{{ $absence->absent_on->format('M j, Y') }} · Absent</span>
+                            <form action="{{ route('employees.absences.destroy', $employee) }}" method="POST">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="absent_on" value="{{ $absence->absent_on->toDateString() }}">
+                                <x-button type="submit" variant="ghost" size="sm" :aria-label="'Clear absence on '.$absence->absent_on->format('M j, Y')">Clear</x-button>
+                            </form>
+                        </div>
+                    @empty
+                        <p class="mt-3 text-sm t-text-muted">No absences in this period.</p>
+                    @endforelse
+                </x-card>
+            @endif
+
             @if ($employee->is_active)
                 <x-card>
                     <form action="{{ route('employees.destroy', $employee) }}" method="POST" onsubmit="return confirm('Deactivate {{ addslashes($employee->name) }}? Their past jobs are kept.');">

@@ -14,7 +14,8 @@ class PayrollService
      *
      * Commission employees earn the commission amounts entered on their completed
      * jobs. Fixed employees get their salary prorated to the period — exact for whole
-     * calendar months, and an estimate otherwise (there is no attendance tracking).
+     * calendar months, and an estimate otherwise. Each recorded absence deducts
+     * one day's share at the same rate.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -32,7 +33,10 @@ class PayrollService
             ->get()
             ->keyBy('employee_id');
 
+        $absencesInPeriod = fn ($query) => $query->whereBetween('absent_on', [$from->toDateString(), $to->toDateString()]);
+
         return Employee::query()
+            ->with(['absences' => $absencesInPeriod])
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $jobs->keys()))
             ->orderBy('name')
             ->get()
@@ -40,16 +44,31 @@ class PayrollService
                 $row = $jobs->get($employee->id);
                 $commission = (float) ($row->commission ?? 0);
                 $fixed = $employee->isCommission() ? 0.0 : $this->proratedSalary($employee, $from, $to);
+                $deduction = $employee->isCommission() ? 0.0 : min($fixed, $this->absenceDeduction($employee));
+                $fixed = round($fixed - $deduction, 2);
 
                 return [
                     'employee' => $employee,
                     'jobs' => (int) ($row->jobs ?? 0),
+                    'absences' => $employee->absences->count(),
+                    'absence_deduction' => $deduction,
                     'labor' => (float) ($row->labor ?? 0),
                     'commission' => $commission,
                     'fixed' => $fixed,
                     'total' => $employee->isCommission() ? $commission : $fixed,
                 ];
             });
+    }
+
+    private function absenceDeduction(Employee $employee): float
+    {
+        $rate = (float) $employee->salary;
+
+        return round($employee->absences->sum(fn ($absence) => match ($employee->pay_frequency) {
+            'daily' => $rate,
+            'weekly' => $rate / 7,
+            default => $rate / $absence->absent_on->daysInMonth,
+        }), 2);
     }
 
     /**

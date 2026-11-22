@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\ProductController as ApiProductController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeletedSaleController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductPhotoController;
@@ -40,6 +41,13 @@ Route::middleware(['auth', 'can:access-shop'])->group(function () {
     Route::get('/sales/export', [SaleController::class, 'export'])->middleware('can:manage-shop')->name('sales.export');
     Route::get('/sales/returns/create', [SaleController::class, 'createReturn'])->name('sales.returns.create');
     Route::post('/sales/returns', [SaleController::class, 'storeReturn'])->name('sales.returns.store');
+    Route::prefix('sales/deleted')->name('sales.deleted.')->middleware('can:manage-shop')->group(function () {
+        Route::get('/', [DeletedSaleController::class, 'index'])->name('index');
+        Route::patch('/restore', [DeletedSaleController::class, 'restoreAll'])->name('restore-all');
+        Route::delete('/', [DeletedSaleController::class, 'purgeAll'])->name('purge-all');
+        Route::patch('/{sale}/restore', [DeletedSaleController::class, 'restore'])->withTrashed()->name('restore');
+        Route::delete('/{sale}', [DeletedSaleController::class, 'purge'])->withTrashed()->name('purge');
+    });
     Route::resource('sales', SaleController::class)->except(['edit', 'update'])
         ->middlewareFor('destroy', 'can:manage-shop');
 
@@ -54,6 +62,8 @@ Route::middleware(['auth', 'can:access-shop'])->group(function () {
 
         // Employees and their pay (payroll before the resource, same reason as sales export)
         Route::get('/employees/payroll', [EmployeeController::class, 'payroll'])->name('employees.payroll');
+        Route::post('/employees/{employee}/absences', [EmployeeController::class, 'markAbsent'])->name('employees.absences.store');
+        Route::delete('/employees/{employee}/absences', [EmployeeController::class, 'clearAbsence'])->name('employees.absences.destroy');
         Route::patch('/employees/{employee}/reactivate', [EmployeeController::class, 'reactivate'])->name('employees.reactivate');
         Route::delete('/employees/{employee}/remove', [EmployeeController::class, 'remove'])->name('employees.remove');
         Route::resource('employees', EmployeeController::class);

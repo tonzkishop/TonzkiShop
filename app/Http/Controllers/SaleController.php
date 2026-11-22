@@ -34,7 +34,7 @@ class SaleController extends Controller
         $visible = Sale::visibleTo($request->user());
         $counts = [
             'all' => (clone $visible)->count(),
-            'completed' => (clone $visible)->where('status', 'completed')->count(),
+            'completed' => (clone $visible)->orders()->where('status', 'completed')->count(),
             'return' => (clone $visible)->where('type', 'return')->count(),
             'exchange' => (clone $visible)->where('type', 'exchange')->count(),
         ];
@@ -54,7 +54,7 @@ class SaleController extends Controller
             ? ['id', 'name', 'price', 'default_commission']
             : ['id', 'name', 'price'];
         $services = Service::active()->orderBy('name')->get($serviceFields);
-        $employees = Employee::active()->orderBy('name')->get(['id', 'name', 'position']);
+        $employees = Employee::active()->where('pay_type', 'commission')->orderBy('name')->get(['id', 'name', 'position']);
 
         return view('sales.create', compact('preselectedProduct', 'services', 'employees'));
     }
@@ -126,7 +126,9 @@ class SaleController extends Controller
         abort_unless(Gate::allows('view-sale', $sale), 404);
 
         $sale->load(['creator', 'items.product', 'items.service', 'items.employee']);
-        $sale->items->loadSum('returns', 'quantity');
+        if (! $sale->isReturnOrExchange()) {
+            $sale->items->load('returns.sale:id,type');
+        }
 
         return view('sales.show', compact('sale'));
     }
@@ -140,7 +142,7 @@ class SaleController extends Controller
         }
 
         return redirect()->route('sales.index')
-            ->with('success', 'Sale permanently deleted. Its stock changes and financial effects have been reversed.');
+            ->with('success', 'Transaction moved to Recently Deleted. Its stock and financial effects were reversed.');
     }
 
     /**
@@ -179,7 +181,7 @@ class SaleController extends Controller
                     $sale->created_at->copy()->setTimezone('Asia/Manila')->format('H:i'),
                     $sale->customer_name ?? 'Walk-in',
                     $sale->customer_phone,
-                    ucfirst($sale->status),
+                    ucfirst($sale->display_status),
                     $sale->items->whereNotNull('product_id')->sum('quantity'),
                     $sale->items->filter(fn (SaleItem $item) => $item->isService())->sum('quantity'),
                     number_format((float) $sale->subtotal, 2, '.', ''),
@@ -212,7 +214,11 @@ class SaleController extends Controller
         }
 
         if ($status = $request->query('status')) {
-            $query->where(in_array($status, ['return', 'exchange'], true) ? 'type' : 'status', $status);
+            if ($status === 'completed') {
+                $query->orders()->where('status', $status);
+            } else {
+                $query->where(in_array($status, ['return', 'exchange'], true) ? 'type' : 'status', $status);
+            }
         }
 
         if ($from = $this->date($request->query('from'))) {

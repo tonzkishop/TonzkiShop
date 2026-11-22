@@ -17,7 +17,7 @@
                         <div class="text-xs t-text-muted">Receipt for {{ $sale->order_number }}</div>
                     </div>
                 </div>
-                <x-status-badge :status="$sale->status" />
+                <x-status-badge :status="$sale->display_status" />
             </div>
 
             <div class="overflow-x-auto">
@@ -55,6 +55,11 @@
                                                         · {{ $item->quantity < 0 ? 'Returned' : 'Given in exchange' }}
                                                     @endif
                                                 </div>
+                                                @unless ($sale->isReturnOrExchange())
+                                                    @foreach ($item->returns->groupBy('sale.type') as $type => $adjustments)
+                                                        <x-status-badge :status="($type === 'exchange' ? 'Exchanged' : 'Returned').' '.abs($adjustments->sum('quantity')).' of '.$item->quantity" class="mt-1" />
+                                                    @endforeach
+                                                @endunless
                                             @elseif ($item->isService())
                                                 <span class="font-medium t-text-heading">{{ $item->name }}</span>
                                                 <div class="text-xs t-text-muted">
@@ -126,7 +131,7 @@
                 <dl class="space-y-3 text-sm">
                     <div class="flex justify-between gap-4">
                         <dt class="t-text-muted">Status</dt>
-                        <dd><x-status-badge :status="$sale->status" /></dd>
+                        <dd><x-status-badge :status="$sale->display_status" /></dd>
                     </div>
                     @if ($sale->isReturnOrExchange())
                         <div class="flex justify-between gap-4">

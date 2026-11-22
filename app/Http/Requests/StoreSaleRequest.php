@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Employee;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreSaleRequest extends FormRequest
 {
@@ -33,7 +35,12 @@ class StoreSaleRequest extends FormRequest
             'services' => 'required_without:items|array',
             'services.*.service_id' => 'nullable|exists:services,id',
             'services.*.description' => 'nullable|string|max:255',
-            'services.*.employee_id' => 'nullable|exists:employees,id',
+            'services.*.employee_id' => [
+                'nullable',
+                'integer',
+                Rule::exists(Employee::class, 'id')->where('pay_type', 'commission')
+                    ->where('is_active', true)->whereNull('removed_at'),
+            ],
             'services.*.quantity' => 'nullable|integer|min:1',
             'services.*.price' => 'required|numeric|min:0',
             'services.*.commission' => $this->user()->can('manage-shop') ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
@@ -46,6 +53,7 @@ class StoreSaleRequest extends FormRequest
             'customer_phone.regex' => 'Enter a phone number using digits, spaces or hyphens, with an optional + at the start.',
             'items.required_without' => 'Add at least one part or service to the sale.',
             'services.required_without' => 'Add at least one part or service to the sale.',
+            'services.*.employee_id.exists' => 'Choose an active commission employee.',
         ];
     }
 }

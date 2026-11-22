@@ -38,6 +38,7 @@
                             <th scope="col">Employee</th>
                             <th scope="col">Pay type</th>
                             <th scope="col" class="t-num">Jobs</th>
+                            <th scope="col" class="t-num">Absences</th>
                             <th scope="col" class="t-num">Labor billed</th>
                             <th scope="col" class="t-num">Commission</th>
                             <th scope="col" class="t-num">Fixed pay</th>
@@ -66,6 +67,12 @@
                                     @endunless
                                 </td>
                                 <td data-label="Jobs" class="t-num">{{ $row['jobs'] }}</td>
+                                <td data-label="Absences" class="t-num">
+                                    {{ $employee->isCommission() && ! $row['absences'] ? '—' : $row['absences'] }}
+                                    @if ($row['absence_deduction'] > 0)
+                                        <div class="text-xs t-text-muted whitespace-nowrap">−@money($row['absence_deduction'])</div>
+                                    @endif
+                                </td>
                                 <td data-label="Labor billed" class="t-num whitespace-nowrap">{{ $row['labor'] == 0 ? '—' : \App\Support\Money::format($row['labor']) }}</td>
                                 <td data-label="Commission" class="t-num whitespace-nowrap {{ $employee->isCommission() ? 't-text-heading' : 't-text-muted' }}">
                                     {{ $row['commission'] == 0 ? '—' : \App\Support\Money::format($row['commission']) }}
@@ -84,7 +91,7 @@
         <x-slot name="footer">
             <p class="text-xs t-text-muted">
                 Commission employees are paid the commission entered on their completed jobs.
-                Fixed salaries are prorated to the dates shown — exact for whole months, otherwise an estimate that assumes full attendance.
+                Fixed salaries are prorated to the dates shown. Each recorded absence deducts one calendar day's share of pay.
                 Commission on a fixed employee's jobs is shown for reference and not added to their pay.
             </p>
         </x-slot>

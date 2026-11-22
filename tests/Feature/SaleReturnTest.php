@@ -68,6 +68,8 @@ class SaleReturnTest extends TestCase
 
         $this->post(route('sales.returns.store'), $data)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('sale_items', ['original_sale_item_id' => $item->id, 'quantity' => -2]);
+        $this->get(route('sales.show', $item->sale))
+            ->assertSee($type === 'return' ? 'Returned 2 of 3' : 'Exchanged 2 of 3');
         $this->get(route('sales.returns.create', ['sale_item_id' => $item->id]))
             ->assertSee('1 available to return')->assertSee('max="1"', false);
         $this->post(route('sales.returns.store'), $data)->assertSessionHasErrors('quantity');

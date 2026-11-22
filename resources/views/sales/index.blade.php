@@ -8,6 +8,7 @@
 
     <x-page-header title="Sales" :subtitle="auth()->user()->can('manage-shop') ? 'Every order recorded at the counter.' : 'Transactions you recorded at the counter.'">
         @can('manage-shop')
+        <x-button variant="secondary" :href="route('sales.deleted.index')">Recently Deleted</x-button>
         <x-button variant="secondary" :href="route('sales.export', $filters)" data-no-loader>
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
             Export to Excel
@@ -21,7 +22,7 @@
 
     <!-- Status tabs (keep the other filters) -->
     <nav class="t-tabs mb-5" aria-label="Order status">
-        @foreach (['all' => 'All orders', 'completed' => 'Completed', 'return' => 'Return', 'exchange' => 'Exchange'] as $key => $label)
+        @foreach (['all' => 'All orders', 'completed' => 'Completed', 'return' => 'Returned', 'exchange' => 'Exchanged'] as $key => $label)
             <x-tab :href="route('sales.index', array_filter(array_merge($filters, ['status' => $key === 'all' ? null : $key])))" :active="$currentStatus === $key" :count="$counts[$key]">{{ $label }}</x-tab>
         @endforeach
     </nav>
@@ -114,7 +115,7 @@
                                     <div class="t-text-heading">{{ $sale->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y') }}</div>
                                     <div class="text-xs t-text-muted">{{ $sale->created_at->copy()->setTimezone('Asia/Manila')->format('g:i A') }}</div>
                                 </td>
-                                <td data-label="Status"><x-status-badge :status="$sale->status" /></td>
+                                <td data-label="Status"><x-status-badge :status="$sale->display_status" /></td>
                                 <td data-label="Total" class="t-num font-semibold t-text-heading whitespace-nowrap">@money($sale->total)</td>
                                 <td data-label="Actions" class="text-right">
                                     <x-button variant="ghost" size="sm" :href="route('sales.show', $sale)">
@@ -122,7 +123,7 @@
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
                                     </x-button>
                                     @can('manage-shop')
-                                    <form method="POST" action="{{ route('sales.destroy', $sale) }}" class="inline-block" onsubmit="return confirm('Permanently delete this transaction? Its stock changes and financial effects will be reversed. This cannot be undone.');">
+                                    <form method="POST" action="{{ route('sales.destroy', $sale) }}" class="inline-block" onsubmit="return confirm('Move this transaction to Recently Deleted? Its stock and financial effects will be reversed.');">
                                         @csrf
                                         @method('DELETE')
                                         <x-button type="submit" variant="danger" size="sm" :aria-label="'Delete '.$sale->order_number" title="Delete sale">

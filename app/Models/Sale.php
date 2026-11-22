@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Sale extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'order_number',
@@ -68,6 +69,16 @@ class Sale extends Model
             'return' => 'Return',
             'exchange' => 'Exchange',
             default => 'Sale',
+        };
+    }
+
+    public function getDisplayStatusAttribute(): string
+    {
+        return match (true) {
+            $this->status !== 'completed' => $this->status,
+            $this->type === 'return' => 'returned',
+            $this->type === 'exchange' => 'exchanged',
+            default => $this->status,
         };
     }
 

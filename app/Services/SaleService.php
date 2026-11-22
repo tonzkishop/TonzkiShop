@@ -26,45 +26,89 @@ class SaleService
     public function deleteSale(Sale $sale, int $userId): void
     {
         DB::transaction(function () use ($sale, $userId): void {
+            $this->lockOriginalSales($sale);
             $sale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
-            if ($sale->items()->whereHas('returns')->exists()) {
+            if (SaleItem::whereIn('original_sale_item_id', $sale->items()->select('id'))->whereHas('sale')->exists()) {
                 throw ValidationException::withMessages([
                     'sale' => 'Delete the linked returns or exchanges before deleting the original sale.',
                 ]);
             }
-            $movements = InventoryMovement::where('reference_type', Sale::class)
-                ->where('reference_id', $sale->id)->lockForUpdate()->get();
-            $changes = $movements->groupBy('product_id')->map(fn ($rows) => -$rows->sum('quantity'));
-            $products = Product::whereIn('id', $changes->keys())->orderBy('id')->lockForUpdate()->get();
 
-            foreach ($products as $product) {
-                $change = (int) $changes[$product->id];
-                if ($product->quantity + $change < 0) {
+            $this->applySaleStock($sale, $userId, restoring: false);
+            $sale->delete();
+        }, attempts: 3);
+    }
+
+    public function restoreSale(Sale $sale, int $userId): void
+    {
+        DB::transaction(function () use ($sale, $userId): void {
+            $this->lockOriginalSales($sale);
+            $sale = Sale::onlyTrashed()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
+            $adjustments = $sale->items()->whereNotNull('original_sale_item_id')->get()->groupBy('original_sale_item_id');
+
+            foreach ($adjustments as $originalId => $entries) {
+                $originalItem = SaleItem::with('sale')->findOrFail($originalId);
+                if (! $originalItem->sale) {
                     throw ValidationException::withMessages([
-                        'sale' => "Cannot delete this transaction: reversing it would make stock negative for {$product->name}.",
+                        'sale' => "Restore the original sale before restoring {$sale->order_number}.",
+                    ]);
+                }
+                if (-$entries->sum('quantity') > $originalItem->returnable_quantity) {
+                    throw ValidationException::withMessages([
+                        'sale' => "Cannot restore {$sale->order_number}: the original sale no longer has enough quantity available to return.",
                     ]);
                 }
             }
 
-            foreach ($products as $product) {
-                $change = (int) $changes[$product->id];
-                if ($change === 0) {
-                    continue;
-                }
-                $previous = $product->quantity;
-                $product->update(['quantity' => $previous + $change]);
-                $product->inventoryMovements()->create([
-                    'type' => 'SALE_DELETION',
-                    'quantity' => $change,
-                    'previous_quantity' => $previous,
-                    'new_quantity' => $previous + $change,
-                    'created_by' => $userId,
+            $this->applySaleStock($sale, $userId, restoring: true);
+            $sale->restore();
+        }, attempts: 3);
+    }
+
+    public function purgeSale(Sale $sale): void
+    {
+        DB::transaction(function () use ($sale): void {
+            $this->lockOriginalSales($sale);
+            $sale = Sale::onlyTrashed()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
+            if (SaleItem::whereIn('original_sale_item_id', $sale->items()->select('id'))->exists()) {
+                throw ValidationException::withMessages([
+                    'sale' => 'Permanently delete the linked returns or exchanges before permanently deleting the original sale.',
                 ]);
             }
 
-            InventoryMovement::whereIn('id', $movements->modelKeys())->delete();
-            $sale->delete();
-        });
+            InventoryMovement::where('reference_type', Sale::class)->where('reference_id', $sale->id)->delete();
+            $sale->forceDelete();
+        }, attempts: 3);
+    }
+
+    private function lockOriginalSales(Sale $sale): void
+    {
+        Sale::withTrashed()
+            ->whereHas('items', fn ($query) => $query->whereIn('id', $sale->items()->whereNotNull('original_sale_item_id')->select('original_sale_item_id')))
+            ->orderBy('id')->lockForUpdate()->get(['id']);
+    }
+
+    private function applySaleStock(Sale $sale, int $userId, bool $restoring): void
+    {
+        $movements = InventoryMovement::where('reference_type', Sale::class)
+            ->where('reference_id', $sale->id)->get();
+        $changes = $movements->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('quantity'));
+        $products = Product::whereIn('id', $changes->keys())->orderBy('id')->lockForUpdate()->get();
+
+        foreach ($products as $product) {
+            $change = $restoring ? $changes[$product->id] : -$changes[$product->id];
+            if ($product->quantity + $change < 0) {
+                $message = $restoring
+                    ? "Cannot restore this transaction: reapplying it would make stock negative for {$product->name}."
+                    : "Cannot delete this transaction: reversing it would make stock negative for {$product->name}.";
+
+                throw ValidationException::withMessages(['sale' => $message]);
+            }
+
+            if ($change !== 0) {
+                $this->moveStock($product, $change, $restoring ? 'SALE_RESTORATION' : 'SALE_DELETION', null, $userId);
+            }
+        }
     }
 
     /**
@@ -198,10 +242,12 @@ class SaleService
             $quantity = (int) ($data['quantity'] ?? 1);
             $exchangeId = $type === 'exchange' ? ($data['exchange_product_id'] ?? null) : null;
 
-            $originalItem = SaleItem::whereKey($data['sale_item_id'] ?? null)->lockForUpdate()->first();
+            $itemId = $data['sale_item_id'] ?? null;
+            $originalSale = Sale::whereKey(SaleItem::whereKey($itemId)->value('sale_id'))->lockForUpdate()->first();
+            $originalItem = $originalSale?->items()->whereKey($itemId)->lockForUpdate()->first();
             if (! $originalItem || $originalItem->product_id !== (int) $data['product_id']
-                || $originalItem->quantity <= 0 || $originalItem->sale->status !== 'completed'
-                || $originalItem->sale->isReturnOrExchange()) {
+                || $originalItem->quantity <= 0 || $originalSale->status !== 'completed'
+                || $originalSale->isReturnOrExchange()) {
                 throw ValidationException::withMessages(['sale_item_id' => 'Choose a product from a completed sale.']);
             }
             if ($quantity < 1 || $quantity > $originalItem->returnable_quantity) {
@@ -209,7 +255,7 @@ class SaleService
             }
 
             $products = Product::whereIn('id', array_filter([$data['product_id'], $exchangeId]))
-                ->lockForUpdate()->get()->keyBy('id');
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             $returned = $products->get($data['product_id']);
             if (! $returned) {
@@ -257,7 +303,7 @@ class SaleService
                 'customer_name' => $this->clean($data['customer_name'] ?? null),
                 'customer_phone' => $this->clean(array_key_exists('customer_phone', $data)
                     ? $data['customer_phone']
-                    : $originalItem?->sale->customer_phone),
+                    : $originalSale->customer_phone),
                 'subtotal' => $subtotal,
                 'tax_rate' => $taxRate,
                 'tax_amount' => $taxAmount,
@@ -286,10 +332,10 @@ class SaleService
             }
 
             return $sale;
-        });
+        }, attempts: 3);
     }
 
-    private function moveStock(Product $product, int $change, string $type, Sale $sale, int $userId): void
+    private function moveStock(Product $product, int $change, string $type, ?Sale $sale, int $userId): void
     {
         $previous = $product->quantity;
         $product->quantity += $change;
@@ -301,8 +347,8 @@ class SaleService
             'quantity' => $change,
             'previous_quantity' => $previous,
             'new_quantity' => $product->quantity,
-            'reference_type' => Sale::class,
-            'reference_id' => $sale->id,
+            'reference_type' => $sale ? Sale::class : null,
+            'reference_id' => $sale?->id,
             'created_by' => $userId,
         ]);
     }
