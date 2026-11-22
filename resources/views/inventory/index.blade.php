@@ -193,13 +193,13 @@
                                                 <form method="POST" action="{{ route('inventory.archive', $product) }}">
                                                     @csrf
                                                     @method('PATCH')
-                                                    <x-button type="submit" variant="ghost" size="sm" class="t-tap" :aria-label="'Archive '.$product->name">Archive</x-button>
+                                                    <x-button type="submit" variant="ghost" size="sm" class="t-tap w-20" :aria-label="'Archive '.$product->name">Archive</x-button>
                                                 </form>
                                             @else
                                                 <form method="POST" action="{{ route('inventory.delete', $product) }}" onsubmit="return confirm('Permanently delete this product and its photos? This cannot be undone.');">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <x-button type="submit" variant="ghost" size="sm" class="t-tap text-[var(--color-danger)]! hover:bg-[var(--color-danger-bg)]!" :aria-label="'Delete '.$product->name">Delete</x-button>
+                                                    <x-button type="submit" variant="ghost" size="sm" class="t-tap w-20 text-[var(--color-danger)]! hover:bg-[var(--color-danger-bg)]!" :aria-label="'Delete '.$product->name">Delete</x-button>
                                                 </form>
                                             @endif
                                         </div>

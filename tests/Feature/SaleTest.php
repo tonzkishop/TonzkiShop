@@ -119,7 +119,9 @@ class SaleTest extends TestCase
         $user = User::factory()->admin()->create();
         $returned = Product::factory()->create(['quantity' => 3]);
         $replacement = Product::factory()->create(['quantity' => 8]);
+        $item = SaleItem::factory()->for($returned)->create(['quantity' => 2]);
         $exchange = app(SaleService::class)->createReturn([
+            'sale_item_id' => $item->id,
             'type' => 'exchange', 'product_id' => $returned->id, 'exchange_product_id' => $replacement->id,
             'quantity' => 2, 'reason' => 'change_of_mind', 'purchase_date' => now()->toDateString(),
         ], $user->id);
@@ -135,7 +137,9 @@ class SaleTest extends TestCase
     {
         $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['quantity' => 4]);
+        $item = SaleItem::factory()->for($product)->create(['quantity' => 2]);
         $return = app(SaleService::class)->createReturn([
+            'sale_item_id' => $item->id,
             'type' => 'return', 'product_id' => $product->id, 'quantity' => 2,
             'reason' => 'defect', 'purchase_date' => now()->toDateString(),
         ], $user->id);
@@ -145,7 +149,7 @@ class SaleTest extends TestCase
         $this->assertSame(4, $product->fresh()->quantity);
         $this->assertSame(0, InventoryMovement::count());
         $this->assertDatabaseMissing('sales', ['id' => $return->id]);
-        $this->assertEqualsWithDelta(0, app(ReportService::class)->salesReport()['net_revenue'], 0.001);
+        $this->assertEqualsWithDelta((float) $item->sale->total, app(ReportService::class)->salesReport()['net_revenue'], 0.001);
     }
 
     public function test_deletion_is_blocked_if_reversing_a_return_would_make_stock_negative(): void
@@ -153,7 +157,9 @@ class SaleTest extends TestCase
         $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['name' => 'Brake pad', 'quantity' => 0]);
         $service = app(SaleService::class);
+        $item = SaleItem::factory()->for($product)->create(['quantity' => 2]);
         $return = $service->createReturn([
+            'sale_item_id' => $item->id,
             'type' => 'return', 'product_id' => $product->id, 'quantity' => 2,
             'reason' => 'change_of_mind', 'purchase_date' => now()->toDateString(),
         ], $user->id);

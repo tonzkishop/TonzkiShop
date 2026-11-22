@@ -39,7 +39,7 @@
                         @if ($saleItem)
                             <input type="hidden" name="product_id" value="{{ $saleItem->product_id }}">
                             <p class="font-medium t-text-heading">{{ $saleItem->product->name }}</p>
-                            <p class="text-sm t-text-muted">{{ $saleItem->product->sku }} · {{ $saleItem->quantity }} purchased</p>
+                            <p class="text-sm t-text-muted">{{ $saleItem->product->sku }} · {{ $saleItem->quantity }} purchased · {{ $saleItem->returnable_quantity }} available to return</p>
                         @else
                             @include('sales.partials.return-item-picker', ['picker' => 'returned', 'inputName' => 'product_id', 'inputId' => 'returned_search', 'requireStock' => false])
                         @endif
@@ -52,7 +52,7 @@
                     <x-card title="Details">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <x-field label="Quantity" for="quantity" hint="Optional — defaults to 1.">
-                                <input id="quantity" type="number" name="quantity" min="1" @if ($saleItem) max="{{ $saleItem->quantity }}" @endif x-model.number="quantity" placeholder="1" class="t-input t-control tabular-nums">
+                                <input id="quantity" type="number" name="quantity" min="1" @if ($saleItem) max="{{ $saleItem->returnable_quantity }}" @endif x-model.number="quantity" placeholder="1" class="t-input t-control tabular-nums">
                             </x-field>
 
                             <fieldset class="sm:col-span-2">

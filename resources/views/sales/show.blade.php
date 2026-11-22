@@ -168,7 +168,7 @@
             @if ($sale->status === 'completed' && ! $sale->isReturnOrExchange())
                 <div class="space-y-3" data-print-hide>
                     @foreach ($sale->items as $item)
-                        @if ($item->product && $item->quantity > 0)
+                        @if ($item->product && $item->returnable_quantity > 0)
                             <div class="space-y-2">
                                 <p class="text-sm font-medium t-text-heading">{{ $item->product->name }}</p>
                                 <x-button variant="secondary" :href="route('sales.returns.create', ['sale_item_id' => $item->id])" class="w-full">

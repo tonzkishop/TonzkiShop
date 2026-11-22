@@ -30,7 +30,7 @@ class StoreSaleReturnRequest extends FormRequest
     {
         return [
             'type' => ['required', Rule::in(['return', 'exchange'])],
-            'sale_item_id' => 'nullable|integer|exists:sale_items,id',
+            'sale_item_id' => 'required|integer|exists:sale_items,id',
             'customer_name' => 'required|string|max:255',
             'customer_phone' => 'required|string|max:50|regex:/\A\+?[0-9][0-9 -]*\z/',
             'purchase_date' => 'required|date_format:Y-m-d|before_or_equal:today',
@@ -60,8 +60,8 @@ class StoreSaleReturnRequest extends FormRequest
                         if ($this->input('purchase_date') !== $item->sale->created_at->toDateString()) {
                             $validator->errors()->add('purchase_date', 'Use the purchase date from the selected sale.');
                         }
-                        if ((int) $this->input('quantity', 1) > $item->quantity) {
-                            $validator->errors()->add('quantity', 'The quantity cannot exceed the quantity purchased.');
+                        if ((int) $this->input('quantity', 1) > $item->returnable_quantity) {
+                            $validator->errors()->add('quantity', 'The quantity exceeds the remaining quantity available to return.');
                         }
                     }
                 }
@@ -87,6 +87,7 @@ class StoreSaleReturnRequest extends FormRequest
     {
         return [
             'customer_phone.regex' => 'Enter a phone number using digits, spaces or hyphens, with an optional + at the start.',
+            'sale_item_id.required' => 'Start a return from the original sale.',
             'product_id.required' => 'Choose the item being returned.',
             'exchange_product_id.required_if' => 'Choose the item the customer is taking in exchange.',
             'purchase_date.before_or_equal' => 'The purchase date can’t be in the future.',

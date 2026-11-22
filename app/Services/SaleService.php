@@ -27,6 +27,11 @@ class SaleService
     {
         DB::transaction(function () use ($sale, $userId): void {
             $sale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
+            if ($sale->items()->whereHas('returns')->exists()) {
+                throw ValidationException::withMessages([
+                    'sale' => 'Delete the linked returns or exchanges before deleting the original sale.',
+                ]);
+            }
             $movements = InventoryMovement::where('reference_type', Sale::class)
                 ->where('reference_id', $sale->id)->lockForUpdate()->get();
             $changes = $movements->groupBy('product_id')->map(fn ($rows) => -$rows->sum('quantity'));
@@ -190,8 +195,18 @@ class SaleService
     {
         return DB::transaction(function () use ($data, $userId) {
             $type = $data['type'];
-            $quantity = (int) ($data['quantity'] ?? 1) ?: 1;
+            $quantity = (int) ($data['quantity'] ?? 1);
             $exchangeId = $type === 'exchange' ? ($data['exchange_product_id'] ?? null) : null;
+
+            $originalItem = SaleItem::whereKey($data['sale_item_id'] ?? null)->lockForUpdate()->first();
+            if (! $originalItem || $originalItem->product_id !== (int) $data['product_id']
+                || $originalItem->quantity <= 0 || $originalItem->sale->status !== 'completed'
+                || $originalItem->sale->isReturnOrExchange()) {
+                throw ValidationException::withMessages(['sale_item_id' => 'Choose a product from a completed sale.']);
+            }
+            if ($quantity < 1 || $quantity > $originalItem->returnable_quantity) {
+                throw ValidationException::withMessages(['quantity' => 'The quantity exceeds the remaining quantity available to return.']);
+            }
 
             $products = Product::whereIn('id', array_filter([$data['product_id'], $exchangeId]))
                 ->lockForUpdate()->get()->keyBy('id');
@@ -206,13 +221,13 @@ class SaleService
                 throw new Exception('Choose the item the customer is taking in exchange.');
             }
 
-            // Refund what was charged on the purchase date when that sale is on record
-            $originalItem = ! empty($data['sale_item_id']) ? SaleItem::findOrFail($data['sale_item_id']) : null;
-            $paid = $originalItem ? [
+            // Refund the price recorded on the original sale.
+            $paid = [
                 'price' => (float) $originalItem->unit_price,
                 'cost' => (float) $originalItem->unit_cost,
-            ] : $this->pricePaid($returned, $data['purchase_date']);
+            ];
             $lines = [[
+                'original_sale_item_id' => $originalItem->id,
                 'product_id' => $returned->id,
                 'quantity' => -$quantity,
                 'unit_price' => $paid['price'],
@@ -272,26 +287,6 @@ class SaleService
 
             return $sale;
         });
-    }
-
-    /**
-     * Unit price and cost of a product on a completed sale from the purchase date,
-     * falling back to today's price when no such sale was recorded.
-     *
-     * @return array{price: float, cost: float}
-     */
-    private function pricePaid(Product $product, string $purchaseDate): array
-    {
-        $item = SaleItem::where('product_id', $product->id)
-            ->where('quantity', '>', 0)
-            ->whereHas('sale', fn ($q) => $q->orders()->where('status', 'completed')->whereDate('created_at', $purchaseDate))
-            ->latest('id')
-            ->first();
-
-        return [
-            'price' => (float) ($item->unit_price ?? $product->price),
-            'cost' => (float) ($item->unit_cost ?? $product->cost),
-        ];
     }
 
     private function moveStock(Product $product, int $change, string $type, Sale $sale, int $userId): void

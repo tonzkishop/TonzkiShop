@@ -78,6 +78,10 @@ class SaleController extends Controller
 
     public function createReturn(Request $request)
     {
+        if (! $request->filled('sale_item_id')) {
+            return redirect()->route('sales.index')->with('error', 'Start a return from the original sale.');
+        }
+
         $saleItem = null;
         if ($request->has('sale_item_id')) {
             $saleItem = SaleItem::with(['sale', 'product'])
@@ -85,6 +89,10 @@ class SaleController extends Controller
                 ->whereHas('product')
                 ->where('quantity', '>', 0)
                 ->findOrFail($request->query('sale_item_id'));
+        }
+
+        if ($saleItem->returnable_quantity === 0) {
+            return redirect()->route('sales.show', $saleItem->sale)->with('error', 'This item has already been fully returned or exchanged.');
         }
 
         $selectedProduct = $saleItem ? [
@@ -106,6 +114,8 @@ class SaleController extends Controller
 
             return redirect()->route('sales.show', $sale)
                 ->with('success', $sale->type_label.' recorded.');
+        } catch (ValidationException $e) {
+            return back()->withInput()->withErrors($e->errors());
         } catch (Exception $e) {
             return back()->withInput()->withErrors(['error' => $e->getMessage()]);
         }
@@ -116,6 +126,7 @@ class SaleController extends Controller
         abort_unless(Gate::allows('view-sale', $sale), 404);
 
         $sale->load(['creator', 'items.product', 'items.service', 'items.employee']);
+        $sale->items->loadSum('returns', 'quantity');
 
         return view('sales.show', compact('sale'));
     }

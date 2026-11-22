@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SaleItem extends Model
 {
@@ -13,6 +14,7 @@ class SaleItem extends Model
 
     protected $fillable = [
         'sale_id',
+        'original_sale_item_id',
         'product_id',
         'service_id',
         'employee_id',
@@ -41,6 +43,20 @@ class SaleItem extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(self::class, 'original_sale_item_id')->where('quantity', '<', 0);
+    }
+
+    public function getReturnableQuantityAttribute(): int
+    {
+        $returned = array_key_exists('returns_sum_quantity', $this->getAttributes())
+            ? $this->returns_sum_quantity
+            : $this->returns()->sum('quantity');
+
+        return max(0, $this->quantity + (int) $returned);
     }
 
     public function service(): BelongsTo

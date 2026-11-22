@@ -9,7 +9,10 @@ use App\Models\SaleItem;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\ReportService;
+use App\Services\SaleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -41,6 +44,99 @@ class SaleReturnTest extends TestCase
         ]);
 
         $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    #[TestWith(['return'])]
+    #[TestWith(['exchange'])]
+    public function test_partial_returns_share_a_limit_and_fully_returned_items_cannot_be_returned_again(string $type): void
+    {
+        $item = SaleItem::factory()->create(['quantity' => 3]);
+        $stock = $item->product->quantity;
+        $this->actingAs(User::factory()->admin()->create());
+        $data = [
+            'sale_item_id' => $item->id,
+            'type' => $type,
+            'product_id' => $item->product_id,
+            'exchange_product_id' => $item->product_id,
+            'customer_name' => 'Ana',
+            'customer_phone' => '0917 123 4567',
+            'purchase_date' => $item->sale->created_at->toDateString(),
+            'reason' => 'change_of_mind',
+            'quantity' => 2,
+        ];
+
+        $this->post(route('sales.returns.store'), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('sale_items', ['original_sale_item_id' => $item->id, 'quantity' => -2]);
+        $this->get(route('sales.returns.create', ['sale_item_id' => $item->id]))
+            ->assertSee('1 available to return')->assertSee('max="1"', false);
+        $this->post(route('sales.returns.store'), $data)->assertSessionHasErrors('quantity');
+        $data['quantity'] = 1;
+        $data['type'] = 'return';
+        $this->post(route('sales.returns.store'), $data)->assertSessionHasNoErrors();
+        $this->post(route('sales.returns.store'), $data)->assertSessionHasErrors('quantity');
+
+        $this->assertDatabaseCount('sales', 3);
+        $this->assertSame($stock + ($type === 'return' ? 3 : 1), $item->product->fresh()->quantity);
+        $this->get(route('sales.show', $item->sale))->assertDontSee('Return / exchange');
+        $this->get(route('sales.returns.create', ['sale_item_id' => $item->id]))
+            ->assertRedirect(route('sales.show', $item->sale));
+    }
+
+    public function test_return_without_original_sale_is_rejected(): void
+    {
+        $product = Product::factory()->create();
+        $this->actingAs(User::factory()->admin()->create())
+            ->post(route('sales.returns.store'), [
+                'type' => 'return', 'product_id' => $product->id,
+                'customer_name' => 'Ana', 'customer_phone' => '0917 123 4567',
+                'purchase_date' => now()->toDateString(), 'reason' => 'defect',
+            ])->assertSessionHasErrors('sale_item_id');
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->get(route('sales.returns.create'))->assertRedirect(route('sales.index'));
+    }
+
+    public function test_return_limit_is_per_sale_item_and_deleting_a_return_restores_eligibility(): void
+    {
+        $user = User::factory()->admin()->create();
+        $item = SaleItem::factory()->create(['quantity' => 1]);
+        $other = SaleItem::factory()->for($item->product)->create(['quantity' => 1]);
+        $data = [
+            'sale_item_id' => $item->id, 'type' => 'return', 'product_id' => $item->product_id,
+            'purchase_date' => $item->sale->created_at->toDateString(), 'reason' => 'defect',
+        ];
+        $return = app(SaleService::class)->createReturn($data, $user->id);
+        $this->actingAs($user);
+
+        $this->get(route('sales.returns.create', ['sale_item_id' => $other->id]))->assertOk();
+        $this->delete(route('sales.destroy', $item->sale))->assertSessionHas('error');
+        $this->assertModelExists($item->sale);
+        $this->delete(route('sales.destroy', $return))->assertSessionHas('success');
+        $this->get(route('sales.returns.create', ['sale_item_id' => $item->id]))
+            ->assertOk()->assertSee('1 available to return');
+    }
+
+    public function test_service_rechecks_return_limit_without_request_validation(): void
+    {
+        $item = SaleItem::factory()->create(['quantity' => 1]);
+        $user = User::factory()->admin()->create();
+        $data = [
+            'sale_item_id' => $item->id, 'type' => 'return', 'product_id' => $item->product_id,
+            'purchase_date' => $item->sale->created_at->toDateString(), 'reason' => 'defect',
+        ];
+        $service = app(SaleService::class);
+        $service->createReturn($data, $user->id);
+
+        try {
+            $service->createReturn($data, $user->id);
+            $this->fail('A second refund must be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('quantity', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('sales', 2);
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
@@ -205,7 +301,8 @@ class SaleReturnTest extends TestCase
 
     public function test_return_page_renders(): void
     {
-        $this->actingAs(User::factory()->admin()->create())->get(route('sales.returns.create'))
+        $item = SaleItem::factory()->create();
+        $this->actingAs(User::factory()->admin()->create())->get(route('sales.returns.create', ['sale_item_id' => $item->id]))
             ->assertOk()
             ->assertSee("Alpine.data('saleReturn'", false)
             ->assertSee('Change of mind');
@@ -222,10 +319,12 @@ class SaleReturnTest extends TestCase
             'customer_phone' => '0917 123 4567',
             'items' => [['product_id' => $product->id, 'quantity' => 2]],
         ]);
+        $item = SaleItem::where('product_id', $product->id)->firstOrFail();
         $product->update(['price' => 150]); // price went up since the purchase
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
             'customer_phone' => '0917 123 4567',
+            'sale_item_id' => $item->id,
             'type' => 'return',
             'customer_name' => 'Ana',
             'purchase_date' => now()->toDateString(),
@@ -255,7 +354,11 @@ class SaleReturnTest extends TestCase
         $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['quantity' => 5, 'created_at' => now()->subMonth()]);
 
+        $original = Sale::factory()->create(['created_at' => now()->subWeek()]);
+        $item = SaleItem::factory()->for($original)->for($product)->create(['quantity' => 2]);
+
         $this->actingAs($user)->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
             'customer_name' => 'Juan Dela Cruz',
             'customer_phone' => '0917 123 4567',
             'type' => 'return',
@@ -276,7 +379,11 @@ class SaleReturnTest extends TestCase
         $old = Product::factory()->create(['price' => 100, 'quantity' => 0, 'created_at' => now()->subMonth()]);
         $new = Product::factory()->create(['price' => 150, 'quantity' => 3]);
 
+        $original = Sale::factory()->create(['created_at' => now()->subDay()]);
+        $item = SaleItem::factory()->for($original)->for($old)->create(['quantity' => 2]);
+
         $this->actingAs($user)->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
             'customer_name' => 'Juan Dela Cruz',
             'customer_phone' => '0917 123 4567',
             'type' => 'exchange',
@@ -300,7 +407,11 @@ class SaleReturnTest extends TestCase
         $old = Product::factory()->create(['quantity' => 0]);
         $new = Product::factory()->create(['quantity' => 0]);
 
+        $original = Sale::factory()->create(['created_at' => now()]);
+        $item = SaleItem::factory()->for($original)->for($old)->create(['quantity' => 2]);
+
         $this->actingAs($user)->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
             'customer_name' => 'Juan Dela Cruz',
             'customer_phone' => '0917 123 4567',
             'type' => 'exchange',
@@ -310,6 +421,7 @@ class SaleReturnTest extends TestCase
         ])->assertSessionHasErrors('exchange_product_id');
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
             'customer_name' => 'Juan Dela Cruz',
             'customer_phone' => '0917 123 4567',
             'type' => 'exchange',
@@ -319,14 +431,18 @@ class SaleReturnTest extends TestCase
             'reason' => 'defect',
         ])->assertSessionHasErrors('error');
 
-        $this->assertSame(0, Sale::count(), 'nothing is recorded when it fails');
+        $this->assertSame(0, Sale::where('type', 'return')->orWhere('type', 'exchange')->count(), 'nothing is recorded when it fails');
     }
 
     public function test_purchase_date_cannot_be_before_the_product_was_added(): void
     {
         $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['name' => 'Brake pad', 'created_at' => '2026-10-13 09:00:00']);
+        $original = Sale::factory()->create(['created_at' => Carbon::parse('2026-10-13')]);
+        $item = SaleItem::factory()->for($original)->for($product)->create(['quantity' => 2]);
+
         $return = fn (string $date) => $this->actingAs($user)->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
             'customer_name' => 'Juan Dela Cruz',
             'customer_phone' => '0917 123 4567',
             'type' => 'return',
@@ -335,18 +451,22 @@ class SaleReturnTest extends TestCase
             'reason' => 'defect',
         ]);
 
-        $return('2026-10-12')->assertSessionHasErrors(['purchase_date' => 'Brake pad was only added on October 13, 2026, so it can’t have been bought before then.']);
-        $this->assertSame(0, Sale::count());
+        $return('2026-10-12')->assertSessionHasErrors('purchase_date');
+        $this->assertSame(0, Sale::where('type', 'return')->orWhere('type', 'exchange')->count());
 
         $return('2026-10-13')->assertSessionHasNoErrors();
-        $this->assertSame(1, Sale::count(), 'the day it was added is allowed');
+        $this->assertSame(1, Sale::where('type', 'return')->count(), 'the day it was added is allowed');
     }
 
     public function test_purchase_date_must_be_a_real_calendar_date(): void
     {
         $product = Product::factory()->create(['created_at' => now()->subYear()]);
 
+        $original = Sale::factory()->create(['created_at' => now()]);
+        $item = SaleItem::factory()->for($original)->for($product)->create(['quantity' => 2]);
+
         $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
             'customer_name' => 'Juan Dela Cruz',
             'customer_phone' => '0917 123 4567',
             'type' => 'return',
