@@ -101,7 +101,9 @@ class RolePermissionsTest extends TestCase
         $this->get(route('sales.show', $other))->assertNotFound();
         $this->get(route('api.search', ['query' => 'MATCH']))->assertOk()->assertJsonCount(1)->assertJsonPath('0.title', 'Order #MATCH-OWN');
         $this->get(route('sales.returns.create', ['sale_item_id' => $item->id]))->assertNotFound();
-        $this->post(route('sales.returns.store'), ['sale_item_id' => $item->id])->assertNotFound();
+        $this->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567', 'sale_item_id' => $item->id])->assertNotFound();
         $this->assertDatabaseCount('sales', 3);
     }
 
@@ -117,6 +119,8 @@ class RolePermissionsTest extends TestCase
             ->assertSee('Commission (optional)')->assertSee('job_commission_')->assertDontSee('Manage services');
 
         $this->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
             'services' => [['service_id' => $service->id, 'price' => 50]],
         ])->assertSessionHasNoErrors()->assertRedirect();
@@ -128,6 +132,8 @@ class RolePermissionsTest extends TestCase
         $this->get(route('sales.returns.create', ['sale_item_id' => $item->id]))->assertOk();
 
         $this->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'sale_item_id' => $item->id,
             'product_id' => $product->id,
             'purchase_date' => $sale->created_at->toDateString(),
@@ -149,6 +155,8 @@ class RolePermissionsTest extends TestCase
         $employee = Employee::factory()->commission()->create();
 
         $this->actingAs($staff)->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'services' => [array_merge([
                 'description' => 'Chain adjustment',
                 'employee_id' => $employee->id,
@@ -172,6 +180,8 @@ class RolePermissionsTest extends TestCase
         $service = Service::factory()->create(['default_commission' => 17.89]);
 
         $this->actingAs(User::factory()->create())->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'services' => [['service_id' => $service->id, 'price' => 100, 'commission' => 25]],
         ])->assertSessionHasNoErrors()->assertRedirect();
 
@@ -183,6 +193,8 @@ class RolePermissionsTest extends TestCase
     public function test_staff_cannot_save_invalid_commissions(int|string $commission): void
     {
         $this->actingAs(User::factory()->create())->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'services' => [['description' => 'Labor', 'price' => 100, 'commission' => $commission]],
         ])->assertSessionHasErrors('services.0.commission');
 

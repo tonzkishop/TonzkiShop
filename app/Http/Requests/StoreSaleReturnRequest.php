@@ -31,8 +31,8 @@ class StoreSaleReturnRequest extends FormRequest
         return [
             'type' => ['required', Rule::in(['return', 'exchange'])],
             'sale_item_id' => 'nullable|integer|exists:sale_items,id',
-            'customer_name' => 'nullable|string|max:255',
-            'customer_phone' => 'nullable|string|max:50',
+            'customer_name' => 'required|string|max:255',
+            'customer_phone' => 'required|string|max:50',
             'purchase_date' => 'required|date_format:Y-m-d|before_or_equal:today',
             'product_id' => 'required|exists:products,id',
             'exchange_product_id' => 'nullable|required_if:type,exchange|exists:products,id',

@@ -14,11 +14,49 @@ use App\Services\ReportService;
 use App\Services\SaleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Js;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class SaleTest extends TestCase
 {
     use RefreshDatabase;
+
+    #[TestWith(['staff', []])]
+    #[TestWith(['admin', []])]
+    #[TestWith(['staff', ['customer_name' => '', 'customer_phone' => '   ']])]
+    #[TestWith(['admin', ['customer_name' => null, 'customer_phone' => null]])]
+    public function test_sales_allow_missing_customer_name_and_phone(string $role, array $customer): void
+    {
+        $product = Product::factory()->create(['quantity' => 3]);
+
+        $this->actingAs(User::factory()->create(['role' => $role]))->post(route('sales.store'), array_merge([
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ], $customer))->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('sales', ['customer_name' => null, 'customer_phone' => null]);
+        $this->assertDatabaseCount('sale_items', 1);
+        $this->assertSame(2, $product->fresh()->quantity);
+    }
+
+    #[TestWith(['staff'])]
+    #[TestWith(['admin'])]
+    public function test_sales_accept_optional_customer_details(string $role): void
+    {
+        $product = Product::factory()->create(['quantity' => 3]);
+        $this->actingAs(User::factory()->create(['role' => $role]));
+
+        $this->get(route('sales.create'))->assertOk()
+            ->assertSee('id="customer_name"', false)->assertSee('id="customer_phone"', false)
+            ->assertSee('Optional — leave blank for a walk-in.');
+        $this->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('sales', ['customer_name' => 'Juan Dela Cruz', 'customer_phone' => '0917 123 4567']);
+        $this->assertSame(2, $product->fresh()->quantity);
+    }
 
     public function test_deleting_a_sale_reverses_its_stock_and_financial_effects_once(): void
     {
@@ -187,13 +225,15 @@ class SaleTest extends TestCase
         $product = Product::factory()->create(['price' => 100, 'cost' => 60, 'quantity' => 5]);
 
         $this->actingAs($user)->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
             // Price and commission as entered at the counter, overriding the defaults
             'services' => [['service_id' => $service->id, 'employee_id' => $mechanic->id, 'price' => 20, 'commission' => 7]],
         ])->assertRedirect();
 
         $sale = Sale::latest('id')->firstOrFail();
-        $this->assertNull($sale->customer_name, 'blank name = walk-in');
+        $this->assertSame('Juan Dela Cruz', $sale->customer_name);
         $this->assertEqualsWithDelta(120.0, (float) $sale->total, 0.001);
 
         $job = $sale->items()->whereNotNull('service_id')->firstOrFail();
@@ -207,7 +247,7 @@ class SaleTest extends TestCase
             ->assertOk()
             ->assertSee('Oil change')
             ->assertSee('by '.$mechanic->name)
-            ->assertSee('Walk-in customer');
+            ->assertSee('Juan Dela Cruz');
     }
 
     public function test_a_labor_only_sale_is_allowed_but_an_empty_one_is_not(): void
@@ -216,6 +256,8 @@ class SaleTest extends TestCase
         $service = Service::factory()->create();
 
         $this->actingAs($user)->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'services' => [['service_id' => $service->id, 'price' => 50, 'commission' => 10]],
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(1, Sale::count());
@@ -234,6 +276,8 @@ class SaleTest extends TestCase
             ->assertOk()->assertSee('Add labor')->assertSee('Labor charge');
 
         $this->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'services' => [['service_id' => '', 'price' => 250, 'commission' => 0]],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -262,6 +306,8 @@ class SaleTest extends TestCase
         StoreSetting::getSettings()->update(['tax_rate' => 0]);
 
         $this->actingAs($user)->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
             'services' => [['description' => 'Chain adjustment', 'price' => 150, 'commission' => 50, 'employee_id' => $employee->id]],
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -281,10 +327,10 @@ class SaleTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
 
         foreach ([['commission' => 0], ['price' => -1, 'commission' => 0]] as $labor) {
-            $this->post(route('sales.store'), ['services' => [$labor]])->assertSessionHasErrors('services.0.price');
+            $this->post(route('sales.store'), ['customer_name' => 'Juan Dela Cruz', 'customer_phone' => '0917 123 4567', 'services' => [$labor]])->assertSessionHasErrors('services.0.price');
         }
 
-        $this->post(route('sales.store'), ['services' => [['service_id' => 999, 'price' => 100, 'commission' => 0]]])
+        $this->post(route('sales.store'), ['customer_name' => 'Juan Dela Cruz', 'customer_phone' => '0917 123 4567', 'services' => [['service_id' => 999, 'price' => 100, 'commission' => 0]]])
             ->assertSessionHasErrors('services.0.service_id');
         $this->assertSame(0, Sale::count());
     }

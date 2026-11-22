@@ -17,6 +17,33 @@ class SaleReturnTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[TestWith(['return', 'staff', []])]
+    #[TestWith(['exchange', 'staff', []])]
+    #[TestWith(['return', 'admin', []])]
+    #[TestWith(['exchange', 'admin', []])]
+    #[TestWith(['return', 'staff', ['customer_name' => ' ', 'customer_phone' => '']])]
+    #[TestWith(['exchange', 'admin', ['customer_name' => null, 'customer_phone' => null]])]
+    public function test_returns_and_exchanges_require_customer_name_and_phone(string $type, string $role, array $customer): void
+    {
+        $user = User::factory()->create(['role' => $role]);
+        $sale = Sale::factory()->create(['created_by' => $user->id, 'customer_name' => 'Ana', 'customer_phone' => '0917 123 4567']);
+        $item = SaleItem::factory()->for($sale)->create();
+        $quantity = $item->product->quantity;
+
+        $this->actingAs($user)->post(route('sales.returns.store'), array_merge([
+            'sale_item_id' => $item->id,
+            'type' => $type,
+            'product_id' => $item->product_id,
+            'exchange_product_id' => $item->product_id,
+            'purchase_date' => $sale->created_at->toDateString(),
+            'reason' => 'change_of_mind',
+        ], $customer))->assertSessionHasErrors(['customer_name', 'customer_phone']);
+
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertSame($quantity, $item->product->fresh()->quantity);
+    }
+
     #[TestWith(['return', 'staff'])]
     #[TestWith(['exchange', 'staff'])]
     #[TestWith(['return', 'admin'])]
@@ -31,6 +58,8 @@ class SaleReturnTest extends TestCase
         $this->get(route('sales.returns.create', ['sale_item_id' => $item->id, 'type' => $type]))
             ->assertOk()->assertSee('name="customer_phone" value="0917 123 4567"', false);
         $this->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'sale_item_id' => $item->id,
             'type' => $type,
             'product_id' => $item->product_id,
@@ -48,14 +77,13 @@ class SaleReturnTest extends TestCase
 
     #[TestWith(['return', '  +63 917 765 4321  ', '+63 917 765 4321'])]
     #[TestWith(['exchange', '  +63 917 765 4321  ', '+63 917 765 4321'])]
-    #[TestWith(['return', '', null])]
-    #[TestWith(['exchange', null, null])]
     public function test_returns_and_exchanges_save_the_phone_entered_on_the_form(string $type, ?string $phone, ?string $expected): void
     {
         $sale = Sale::factory()->create(['customer_phone' => '0917 123 4567']);
         $item = SaleItem::factory()->for($sale)->create();
 
         $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
             'sale_item_id' => $item->id,
             'type' => $type,
             'customer_phone' => $phone,
@@ -74,6 +102,7 @@ class SaleReturnTest extends TestCase
         $item = SaleItem::factory()->create();
 
         $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
             'sale_item_id' => $item->id,
             'type' => 'return',
             'customer_phone' => str_repeat('1', 51),
@@ -122,6 +151,8 @@ class SaleReturnTest extends TestCase
         SaleItem::factory()->for($product)->create(['unit_price' => 200]);
 
         $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'sale_item_id' => $item->id, 'type' => 'return', 'product_id' => $product->id,
             'purchase_date' => $item->sale->created_at->toDateString(), 'reason' => 'defect', 'quantity' => 1,
         ])->assertSessionHasNoErrors()->assertRedirect();
@@ -136,6 +167,8 @@ class SaleReturnTest extends TestCase
         $other = Product::factory()->create();
 
         $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'sale_item_id' => $item->id, 'type' => 'return', 'product_id' => $other->id,
             'purchase_date' => now()->subDay()->toDateString(), 'reason' => 'defect', 'quantity' => 2,
         ])->assertSessionHasErrors(['product_id', 'purchase_date', 'quantity']);
@@ -158,11 +191,14 @@ class SaleReturnTest extends TestCase
         $product = Product::factory()->create(['price' => 100, 'cost' => 60, 'quantity' => 5]);
 
         $this->actingAs($user)->post(route('sales.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'items' => [['product_id' => $product->id, 'quantity' => 2]],
         ]);
         $product->update(['price' => 150]); // price went up since the purchase
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
+            'customer_phone' => '0917 123 4567',
             'type' => 'return',
             'customer_name' => 'Ana',
             'purchase_date' => now()->toDateString(),
@@ -193,6 +229,8 @@ class SaleReturnTest extends TestCase
         $product = Product::factory()->create(['quantity' => 5, 'created_at' => now()->subMonth()]);
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'type' => 'return',
             'purchase_date' => now()->subWeek()->toDateString(),
             'product_id' => $product->id,
@@ -212,6 +250,8 @@ class SaleReturnTest extends TestCase
         $new = Product::factory()->create(['price' => 150, 'quantity' => 3]);
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'type' => 'exchange',
             'purchase_date' => now()->subDay()->toDateString(),
             'product_id' => $old->id,
@@ -234,6 +274,8 @@ class SaleReturnTest extends TestCase
         $new = Product::factory()->create(['quantity' => 0]);
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'type' => 'exchange',
             'purchase_date' => now()->toDateString(),
             'product_id' => $old->id,
@@ -241,6 +283,8 @@ class SaleReturnTest extends TestCase
         ])->assertSessionHasErrors('exchange_product_id');
 
         $this->actingAs($user)->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'type' => 'exchange',
             'purchase_date' => now()->toDateString(),
             'product_id' => $old->id,
@@ -256,6 +300,8 @@ class SaleReturnTest extends TestCase
         $user = User::factory()->admin()->create();
         $product = Product::factory()->create(['name' => 'Brake pad', 'created_at' => '2026-10-13 09:00:00']);
         $return = fn (string $date) => $this->actingAs($user)->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'type' => 'return',
             'purchase_date' => $date,
             'product_id' => $product->id,
@@ -274,6 +320,8 @@ class SaleReturnTest extends TestCase
         $product = Product::factory()->create(['created_at' => now()->subYear()]);
 
         $this->actingAs(User::factory()->admin()->create())->post(route('sales.returns.store'), [
+            'customer_name' => 'Juan Dela Cruz',
+            'customer_phone' => '0917 123 4567',
             'type' => 'return',
             'purchase_date' => 'last tuesday',
             'product_id' => $product->id,
