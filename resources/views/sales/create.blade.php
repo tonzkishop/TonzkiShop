@@ -198,7 +198,7 @@
                                 <input id="customer_name" type="text" name="customer_name" value="{{ old('customer_name') }}" maxlength="255" placeholder="e.g. Juan Dela Cruz" class="t-input t-control" autocomplete="off">
                             </x-field>
                             <x-field label="Phone" for="customer_phone">
-                                <input id="customer_phone" type="tel" name="customer_phone" value="{{ old('customer_phone') }}" maxlength="50" placeholder="e.g. 0917 123 4567" class="t-input t-control" autocomplete="off">
+                                <input id="customer_phone" type="tel" name="customer_phone" value="{{ old('customer_phone') }}" maxlength="50" pattern="\+?[0-9][0-9 \-]*" title="Use digits, spaces or hyphens, with an optional + at the start." placeholder="e.g. 0917 123 4567" class="t-input t-control" autocomplete="off">
                             </x-field>
                         </div>
                     </x-card>

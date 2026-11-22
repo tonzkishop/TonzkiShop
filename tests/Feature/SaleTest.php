@@ -21,6 +21,40 @@ class SaleTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[TestWith(['abc'])]
+    #[TestWith(['0917abc4567'])]
+    #[TestWith(['+63+9171234567'])]
+    #[TestWith(['---'])]
+    public function test_sales_reject_invalid_phone_characters(string $phone): void
+    {
+        $product = Product::factory()->create(['quantity' => 3]);
+
+        $this->actingAs(User::factory()->create())->post(route('sales.store'), [
+            'customer_phone' => $phone,
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertSessionHasErrors([
+            'customer_phone' => 'Enter a phone number using digits, spaces or hyphens, with an optional + at the start.',
+        ]);
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertSame(3, $product->fresh()->quantity);
+    }
+
+    #[TestWith(['09171234567'])]
+    #[TestWith(['0917 123 4567'])]
+    #[TestWith(['+63 917-123-4567'])]
+    public function test_sales_accept_formatted_phone_numbers(string $phone): void
+    {
+        $product = Product::factory()->create(['quantity' => 3]);
+
+        $this->actingAs(User::factory()->create())->post(route('sales.store'), [
+            'customer_phone' => $phone,
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('sales', ['customer_phone' => $phone]);
+    }
+
     #[TestWith(['staff', []])]
     #[TestWith(['admin', []])]
     #[TestWith(['staff', ['customer_name' => '', 'customer_phone' => '   ']])]

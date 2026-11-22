@@ -32,7 +32,7 @@ class StoreSaleReturnRequest extends FormRequest
             'type' => ['required', Rule::in(['return', 'exchange'])],
             'sale_item_id' => 'nullable|integer|exists:sale_items,id',
             'customer_name' => 'required|string|max:255',
-            'customer_phone' => 'required|string|max:50',
+            'customer_phone' => 'required|string|max:50|regex:/\A\+?[0-9][0-9 -]*\z/',
             'purchase_date' => 'required|date_format:Y-m-d|before_or_equal:today',
             'product_id' => 'required|exists:products,id',
             'exchange_product_id' => 'nullable|required_if:type,exchange|exists:products,id',
@@ -86,6 +86,7 @@ class StoreSaleReturnRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'customer_phone.regex' => 'Enter a phone number using digits, spaces or hyphens, with an optional + at the start.',
             'product_id.required' => 'Choose the item being returned.',
             'exchange_product_id.required_if' => 'Choose the item the customer is taking in exchange.',
             'purchase_date.before_or_equal' => 'The purchase date can’t be in the future.',

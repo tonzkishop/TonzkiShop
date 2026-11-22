@@ -17,6 +17,33 @@ class SaleReturnTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[TestWith(['return', '0917abc4567'])]
+    #[TestWith(['exchange', '0917abc4567'])]
+    #[TestWith(['return', '---'])]
+    #[TestWith(['exchange', '+63+9171234567'])]
+    public function test_returns_and_exchanges_reject_invalid_phone_characters(string $type, string $phone): void
+    {
+        $user = User::factory()->create();
+        $sale = Sale::factory()->create(['created_by' => $user->id]);
+        $item = SaleItem::factory()->for($sale)->create();
+
+        $this->actingAs($user)->post(route('sales.returns.store'), [
+            'sale_item_id' => $item->id,
+            'type' => $type,
+            'customer_name' => 'Ana',
+            'customer_phone' => $phone,
+            'product_id' => $item->product_id,
+            'exchange_product_id' => $item->product_id,
+            'purchase_date' => $sale->created_at->toDateString(),
+            'reason' => 'change_of_mind',
+        ])->assertSessionHasErrors([
+            'customer_phone' => 'Enter a phone number using digits, spaces or hyphens, with an optional + at the start.',
+        ]);
+
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     #[TestWith(['return', 'staff', []])]
     #[TestWith(['exchange', 'staff', []])]
     #[TestWith(['return', 'admin', []])]

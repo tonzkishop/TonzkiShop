@@ -24,7 +24,7 @@ class StoreSaleRequest extends FormRequest
     {
         return [
             'customer_name' => 'nullable|string|max:255',
-            'customer_phone' => 'nullable|string|max:50',
+            'customer_phone' => 'nullable|string|max:50|regex:/\A\+?[0-9][0-9 -]*\z/',
 
             'items' => 'required_without:services|array',
             'items.*.product_id' => 'required|exists:products,id',
@@ -43,6 +43,7 @@ class StoreSaleRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'customer_phone.regex' => 'Enter a phone number using digits, spaces or hyphens, with an optional + at the start.',
             'items.required_without' => 'Add at least one part or service to the sale.',
             'services.required_without' => 'Add at least one part or service to the sale.',
         ];
