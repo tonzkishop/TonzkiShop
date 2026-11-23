@@ -1,20 +1,8 @@
 # Production image for Render (or any Docker host).
-# Stage 1 builds the Vite/Tailwind assets; stage 2 is PHP + Apache serving public/.
+# Install PHP dependencies first so Tailwind can scan Laravel's pagination view.
 
-# ---- 1) Front-end assets ----
-FROM node:22-alpine AS assets
-WORKDIR /app
-
-COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
-
-# Tailwind scans the Blade views and PHP for class names, so copy the whole app
-COPY . .
-RUN npm run build
-
-
-# ---- 2) PHP + Apache ----
-FROM php:8.4-apache
+# ---- 1) PHP + Apache dependencies ----
+FROM php:8.4-apache AS php-base
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq-dev libzip-dev unzip \
@@ -37,6 +25,20 @@ WORKDIR /var/www/html
 # Dependencies first so they cache between deploys
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
+
+# ---- 2) Front-end assets ----
+FROM node:22-alpine AS assets
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+
+COPY . .
+COPY --from=php-base /var/www/html/vendor/laravel/framework/src/Illuminate/Pagination/resources/views/tailwind.blade.php ./vendor/laravel/framework/src/Illuminate/Pagination/resources/views/tailwind.blade.php
+RUN npm run build
+
+# ---- 3) Production application ----
+FROM php-base AS production
 
 COPY . .
 COPY --from=assets /app/public/build ./public/build
