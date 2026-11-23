@@ -60,9 +60,12 @@ class ProductController extends Controller
             return $query;
         };
 
-        // Narrow a query to one of the stock-status tabs.
-        $applyTab = function ($query, string $tab) {
+        $recentCutoff = now()->subDays(7);
+
+        // Apply the same tab filter to the listing and its count.
+        $applyTab = function ($query, string $tab) use ($recentCutoff) {
             return match ($tab) {
+                'recently_added' => $query->where('created_at', '>=', $recentCutoff),
                 'in_stock' => $query->whereColumn('quantity', '>', 'minimum_stock'),
                 'low_stock' => $query->whereColumn('quantity', '<=', 'minimum_stock')->where('quantity', '>', 0),
                 'out_of_stock' => $query->where('quantity', '<=', 0),
@@ -76,6 +79,8 @@ class ProductController extends Controller
             $listing->withExists(['saleItems', 'inventoryMovements'])->latest('updated_at')->orderByDesc('id');
         } elseif ($tab === 'archived') {
             $listing->latest('archived_at')->orderByDesc('id');
+        } elseif ($tab === 'recently_added') {
+            $listing->latest('created_at')->orderByDesc('id');
         } else {
             $listing->orderBy('name');
         }
@@ -84,6 +89,7 @@ class ProductController extends Controller
 
         $counts = [
             'all' => $base()->count(),
+            'recently_added' => $tab === 'recently_added' ? $products->total() : $applyTab($base(), 'recently_added')->count(),
             'in_stock' => $applyTab($base(), 'in_stock')->count(),
             'low_stock' => $applyTab($base(), 'low_stock')->count(),
             'out_of_stock' => $applyTab($base(), 'out_of_stock')->count(),

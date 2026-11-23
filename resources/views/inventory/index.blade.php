@@ -12,10 +12,11 @@
         @endcan
     </x-page-header>
 
-    <!-- Stock status tabs (carry the active filters along) -->
-    <nav class="t-tabs mb-5" aria-label="Stock status">
+    <!-- Inventory tabs (carry the active filters along) -->
+    <nav class="t-tabs mb-5" aria-label="Inventory views">
         @foreach ([
             'all' => 'All products',
+            'recently_added' => 'Recently added products',
             'in_stock' => 'In stock',
             'low_stock' => 'Low stock',
             'out_of_stock' => 'Out of stock',
@@ -27,6 +28,10 @@
             @endif
         @endforeach
     </nav>
+
+    @if ($tab === 'recently_added')
+        <p class="mb-4 text-sm t-text-muted">Products added in the last 7 days</p>
+    @endif
 
     @php
         // Filters shown in the panel (the tabs and search are separate controls).

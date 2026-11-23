@@ -382,6 +382,23 @@ class ProductTest extends TestCase
             ->assertSee(route('inventory.export'), false);
     }
 
+    public function test_recently_added_inventory_shows_new_active_products_newest_first(): void
+    {
+        $user = User::factory()->admin()->create();
+        Product::factory()->create(['name' => 'Recent Alpha', 'sku' => 'RECENT-ALPHA', 'created_at' => now()->subDays(6)]);
+        Product::factory()->create(['name' => 'Recent Zulu', 'sku' => 'RECENT-ZULU', 'created_at' => now()->subDay()]);
+        Product::factory()->create(['sku' => 'OLD-STOCK', 'created_at' => now()->subDays(8)]);
+        Product::factory()->create(['sku' => 'INACTIVE-STOCK', 'is_active' => false, 'status' => 'inactive']);
+        Product::factory()->create(['sku' => 'ARCHIVED-STOCK', 'is_active' => false, 'status' => 'inactive', 'archived_at' => now()]);
+
+        $this->actingAs($user)->get(route('inventory.index', ['tab' => 'recently_added']))
+            ->assertSee('Recently added products')
+            ->assertSeeInOrder(['RECENT-ZULU', 'RECENT-ALPHA'])
+            ->assertDontSee('OLD-STOCK')
+            ->assertDontSee('INACTIVE-STOCK')
+            ->assertDontSee('ARCHIVED-STOCK');
+    }
+
     public function test_inventory_filters_by_category_and_price(): void
     {
         $user = User::factory()->admin()->create();
