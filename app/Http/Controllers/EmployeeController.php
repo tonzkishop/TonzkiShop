@@ -57,14 +57,24 @@ class EmployeeController extends Controller
             ->latest()
             ->get();
 
-        $pay = $payroll->forPeriod($from, $to)->firstWhere('employee.id', $employee->id);
+        $pay = $payroll->forPeriod($from, $to, $employee)->first();
+
+        $month = Carbon::parse(now('Asia/Manila')->toDateString())->startOfMonth();
+        $salaryThisMonth = null;
+        if (! $employee->isCommission()) {
+            $monthEnd = $month->copy()->endOfMonth();
+            $monthlyPay = $from->isSameDay($month) && $to->isSameDay($monthEnd)
+                ? $pay
+                : $payroll->forPeriod($month, $monthEnd, $employee)->first();
+            $salaryThisMonth = $monthlyPay['total'] ?? 0;
+        }
 
         $absences = $employee->absences()
             ->whereBetween('absent_on', [$from->toDateString(), $to->toDateString()])
             ->orderByDesc('absent_on')
             ->get();
 
-        return view('employees.show', compact('employee', 'jobs', 'pay', 'absences', 'from', 'to'));
+        return view('employees.show', compact('employee', 'jobs', 'pay', 'absences', 'from', 'to', 'month', 'salaryThisMonth'));
     }
 
     public function markAbsent(Request $request, Employee $employee): RedirectResponse

@@ -124,18 +124,14 @@
                             <p class="t-field-hint">Enter a labor charge directly. No saved service needed.</p>
                         </div>
                         @if ($services->isNotEmpty())
-                            <div class="flex flex-col sm:flex-row gap-2 px-4 sm:px-6 py-4 border-b t-border-light">
-                                <label for="service_picker" class="sr-only">Service to add</label>
-                                <select id="service_picker" x-model="servicePick" class="t-input t-control flex-1">
+                            <div class="px-4 sm:px-6 py-4 border-b t-border-light">
+                                <label for="service_picker" class="t-field-label">Add a saved service</label>
+                                <select id="service_picker" x-on:change="addService($event.target)" class="t-input t-control">
                                     <option value="">Choose a service…</option>
                                     @foreach ($services as $service)
                                         <option value="{{ $service->id }}">{{ $service->name }} — @money($service->price)</option>
                                     @endforeach
                                 </select>
-                                <x-button variant="secondary" x-on:click="addService()" x-bind:disabled="! servicePick">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
-                                    Add service
-                                </x-button>
                             </div>
                         @endif
 
@@ -258,7 +254,6 @@
                 noResults: false,
                 cart: [],
                 labor: [],
-                servicePick: '',
                 nextKey: 1,
                 notice: '',
                 noticeTimer: null,
@@ -404,20 +399,21 @@
                 },
 
                 // A service can be added more than once (e.g. two tire installs), each with its own mechanic
-                addService() {
-                    const service = SERVICES[this.servicePick];
+                addService(picker) {
+                    const serviceId = picker.value;
+                    const service = SERVICES[serviceId];
                     if (! service) return;
 
                     this.labor.push({
                         key: this.nextKey++,
-                        service_id: Number(this.servicePick),
+                        service_id: Number(serviceId),
                         name: service.name,
                         description: '',
                         price: service.price,
                         commission: service.commission ?? '',
                         employee_id: '',
                     });
-                    this.servicePick = '';
+                    picker.value = '';
                 },
 
                 removeService(key) {

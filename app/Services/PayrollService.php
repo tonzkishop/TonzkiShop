@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 class PayrollService
 {
     /**
-     * Pay for every employee between two dates (inclusive).
+     * Pay between two dates (inclusive), optionally for a single employee.
      *
      * Commission employees earn the commission amounts entered on their completed
      * jobs. Fixed employees get their salary prorated to the period — exact for whole
@@ -19,7 +19,7 @@ class PayrollService
      *
      * @return Collection<int, array<string, mixed>>
      */
-    public function forPeriod(Carbon $from, Carbon $to): Collection
+    public function forPeriod(Carbon $from, Carbon $to, ?Employee $employee = null): Collection
     {
         $from = $from->copy()->startOfDay();
         $to = $to->copy()->endOfDay();
@@ -27,6 +27,7 @@ class PayrollService
         // Completed jobs in the period, grouped per employee
         $jobs = SaleItem::query()
             ->whereNotNull('employee_id')
+            ->when($employee, fn ($q) => $q->where('employee_id', $employee->id))
             ->whereHas('sale', fn ($q) => $q->where('status', 'completed')->whereBetween('created_at', [$from, $to]))
             ->selectRaw('employee_id, COUNT(*) as jobs, SUM(subtotal) as labor, SUM(commission) as commission')
             ->groupBy('employee_id')
@@ -37,6 +38,7 @@ class PayrollService
 
         return Employee::query()
             ->with(['absences' => $absencesInPeriod])
+            ->when($employee, fn ($q) => $q->whereKey($employee->id))
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $jobs->keys()))
             ->orderBy('name')
             ->get()

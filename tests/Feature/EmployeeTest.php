@@ -136,7 +136,13 @@ class EmployeeTest extends TestCase
         $this->post(route('employees.absences.store', $employee), $data)->assertSessionHasNoErrors();
         $this->post(route('employees.absences.store', $employee), $data)->assertSessionHasNoErrors();
         $this->assertDatabaseCount('employee_absences', 1);
-        $this->get(route('employees.show', ['employee' => $employee, ...$period]))->assertSee('Oct 31, 2026 · Absent');
+        $this->get(route('employees.show', ['employee' => $employee, ...$period]))
+            ->assertSee('Oct 31, 2026 · Absent')
+            ->assertSee('Days absent')
+            ->assertSee('Salary for this month')
+            ->assertDontSee('Jobs done')
+            ->assertDontSee('Labor billed')
+            ->assertViewHas('salaryThisMonth', 3100.0);
         $this->get(route('employees.payroll', $period))->assertViewHas('rows', fn ($rows) => $rows->first()['total'] === 3000.0);
         $this->get(route('employees.payroll', ['from' => '2026-11-01', 'to' => '2026-11-30']))
             ->assertViewHas('rows', fn ($rows) => $rows->first()['total'] === 3100.0);

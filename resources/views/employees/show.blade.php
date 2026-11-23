@@ -17,13 +17,13 @@
             <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" /></svg></x-slot>
             {{ $employee->isCommission() ? 'commission earned' : 'prorated '.$employee->pay_label }}
         </x-stat-card>
-        <x-stat-card label="Jobs done" :value="number_format($jobs->count())" tone="success">
+        <x-stat-card :label="$employee->isCommission() ? 'Jobs done' : 'Days absent'" :value="number_format($employee->isCommission() ? $jobs->count() : $absences->count())" tone="success">
             <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg></x-slot>
-            on completed sales
+            {{ $employee->isCommission() ? 'on completed sales' : 'in the selected period' }}
         </x-stat-card>
-        <x-stat-card label="Labor billed" :value="\App\Support\Money::format($jobs->sum('subtotal'))" tone="neutral">
+        <x-stat-card :label="$employee->isCommission() ? 'Labor billed' : 'Salary for this month'" :value="\App\Support\Money::format($employee->isCommission() ? $jobs->sum('subtotal') : $salaryThisMonth)" tone="neutral">
             <x-slot name="icon"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></x-slot>
-            charged to customers
+            {{ $employee->isCommission() ? 'charged to customers' : $month->format('F Y').' · after absence deductions' }}
         </x-stat-card>
     </div>
 
