@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/tailwind.blade.php";
+
 [x-cloak] {
   display: none !important;
 }
