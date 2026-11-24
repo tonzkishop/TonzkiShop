@@ -70,7 +70,6 @@
                     <div class="rounded-lg border t-border p-3">
                         <div class="text-xs t-text-muted">In stock</div>
                         <div class="mt-1 text-xl font-semibold t-text-heading tabular-nums">{{ number_format($product->quantity) }}</div>
-                        <div class="text-xs t-text-muted">min {{ $product->minimum_stock }}</div>
                     </div>
                     @can('manage-shop')
                     <div class="rounded-lg border t-border p-3">

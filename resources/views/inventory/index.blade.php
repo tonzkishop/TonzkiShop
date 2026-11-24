@@ -170,7 +170,6 @@
                                             <span class="block h-full rounded-full" style="width: {{ $fill }}%; background-color: {{ $barTone }}"></span>
                                         </span>
                                     </div>
-                                    <div class="hidden sm:block text-xs t-text-muted mt-0.5">min {{ $product->minimum_stock }}</div>
                                 </td>
                                 <td data-label="Status">
                                     <x-status-badge :status="$product->is_active ? $product->stock_status : ($product->archived_at ? 'Archived' : 'Inactive')" />
