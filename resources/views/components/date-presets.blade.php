@@ -9,12 +9,13 @@
       inPlace  → update the page without reloading (see data-in-place in app.js)
 --}}
 @php
+    $today = now(\App\Support\ShopDate::TIMEZONE)->toImmutable();
     $presets = [
-        'This year' => [now()->startOfYear(), now()->endOfYear()],
-        'Last 6 months' => [now()->subMonthsNoOverflow(5)->startOfMonth(), now()->endOfMonth()],
-        'Last month' => [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()],
-        'This month' => [now()->startOfMonth(), now()->endOfMonth()],
-        'Last 7 days' => [now()->subDays(6), now()],
+        'This year' => [$today->startOfYear(), $today->endOfYear()],
+        'Last 6 months' => [$today->subMonthsNoOverflow(5)->startOfMonth(), $today->endOfMonth()],
+        'Last month' => [$today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()],
+        'This month' => [$today->startOfMonth(), $today->endOfMonth()],
+        'Last 7 days' => [$today->subDays(6), $today],
     ];
     // A malformed date from the URL just means no option is selected
     $day = fn ($value) => $value ? rescue(fn () => \Illuminate\Support\Carbon::parse($value)->format('Y-m-d'), null, false) : null;

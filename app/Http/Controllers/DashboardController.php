@@ -6,8 +6,8 @@ use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Support\ShopDate;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 class DashboardController extends Controller
 {
@@ -17,18 +17,20 @@ class DashboardController extends Controller
             return redirect()->route('sales.index');
         }
 
-        $thisMonth = Carbon::now()->startOfMonth();
+        $now = now(ShopDate::TIMEZONE);
+        $thisMonth = $now->copy()->startOfMonth();
         $lastMonth = $thisMonth->copy()->subMonth();
+        $currentSales = Sale::forShopDates($thisMonth->toDateString(), $now->toDateString())
+            ->where('created_at', '<=', $now->copy()->utc());
+        $previousSales = Sale::forShopDates($lastMonth->toDateString(), $lastMonth->copy()->endOfMonth()->toDateString());
 
         // Revenue (completed sales) this month vs last month
-        $revenueThisMonth = $this->revenueBetween($thisMonth, now());
-        $revenueLastMonth = $this->revenueBetween($lastMonth, $thisMonth->copy()->subSecond());
+        $revenueThisMonth = (float) (clone $currentSales)->where('status', 'completed')->sum('total');
+        $revenueLastMonth = (float) (clone $previousSales)->where('status', 'completed')->sum('total');
 
         // Orders that weren't cancelled, this month vs last month
-        $ordersThisMonth = Sale::orders()->where('status', '!=', 'cancelled')
-            ->whereBetween('created_at', [$thisMonth, now()])->count();
-        $ordersLastMonth = Sale::orders()->where('status', '!=', 'cancelled')
-            ->whereBetween('created_at', [$lastMonth, $thisMonth->copy()->subSecond()])->count();
+        $ordersThisMonth = (clone $currentSales)->orders()->where('status', '!=', 'cancelled')->count();
+        $ordersLastMonth = (clone $previousSales)->orders()->where('status', '!=', 'cancelled')->count();
 
         $activeProducts = Product::where('is_active', true);
         $productsCount = (clone $activeProducts)->count();
@@ -41,17 +43,22 @@ class DashboardController extends Controller
 
         // Labor (services) billed on completed sales this month
         $laborThisMonth = (float) SaleItem::labor()
-            ->whereHas('sale', fn ($q) => $q->where('status', 'completed')->whereBetween('created_at', [$thisMonth, now()]))
+            ->whereIn('sale_id', (clone $currentSales)->where('status', 'completed')->select('id'))
             ->sum('subtotal');
 
         // Revenue for each of the last 12 months, oldest first
-        $salesChart = collect(range(11, 0))->map(function (int $monthsAgo) use ($thisMonth) {
+        $salesChart = collect(range(11, 0))->map(function (int $monthsAgo) use ($thisMonth, $revenueThisMonth, $revenueLastMonth) {
             $start = $thisMonth->copy()->subMonths($monthsAgo);
 
             return [
                 'label' => $start->format('M'),
                 'full_label' => $start->format('F Y'),
-                'value' => $this->revenueBetween($start, $start->copy()->endOfMonth()),
+                'value' => match ($monthsAgo) {
+                    0 => $revenueThisMonth,
+                    1 => $revenueLastMonth,
+                    default => (float) Sale::forShopDates($start->toDateString(), $start->copy()->endOfMonth()->toDateString())
+                        ->where('status', 'completed')->sum('total'),
+                },
             ];
         });
 
@@ -79,13 +86,6 @@ class DashboardController extends Controller
             'recentSales' => $recentSales,
             'lowStockProducts' => $lowStockProducts,
         ]);
-    }
-
-    private function revenueBetween(Carbon $from, Carbon $to): float
-    {
-        return (float) Sale::where('status', 'completed')
-            ->whereBetween('created_at', [$from, $to])
-            ->sum('total');
     }
 
     /**

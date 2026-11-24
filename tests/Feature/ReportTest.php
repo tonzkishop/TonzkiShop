@@ -45,6 +45,26 @@ class ReportTest extends TestCase
         $response->assertViewHas(['tab', 'report']);
     }
 
+    public function test_labor_and_sales_reports_include_the_same_jobs_on_a_philippine_date(): void
+    {
+        $service = Service::factory()->create();
+        foreach (['2026-11-22 17:00:00' => 150, '2026-11-23 17:00:00' => 250] as $time => $price) {
+            $sale = Sale::factory()->create(['created_at' => $time]);
+            SaleItem::factory()->for($sale)->create([
+                'service_id' => $service->id, 'product_id' => null, 'quantity' => 1,
+                'unit_price' => $price, 'subtotal' => $price,
+            ]);
+        }
+
+        $this->actingAs(User::factory()->admin()->create());
+        foreach (['labor', 'sales'] as $tab) {
+            $report = $this->get(route('reports.index', [
+                'tab' => $tab, 'start_date' => '2026-11-23', 'end_date' => '2026-11-23',
+            ]))->assertOk()->viewData('report');
+            $this->assertSame(150.0, $report['labor_revenue']);
+        }
+    }
+
     /*
      * The tests above only ever ran against an empty database, which hid a crash:
      * ReportService queried columns that don't exist as soon as a sale existed.

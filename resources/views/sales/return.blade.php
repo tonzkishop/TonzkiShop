@@ -27,7 +27,7 @@
                                 <input id="customer_phone" type="tel" name="customer_phone" value="{{ old('customer_phone', $saleItem?->sale->customer_phone) }}" maxlength="50" pattern="\+?[0-9][0-9 \-]*" title="Use digits, spaces or hyphens, with an optional + at the start." placeholder="e.g. 0917 123 4567" class="t-input t-control" autocomplete="off" required>
                             </x-field>
                             <x-field label="Purchase date" for="purchase_date" :required="true">
-                                <input id="purchase_date" type="date" name="purchase_date" x-model="purchaseDate" :min="listedOn" max="{{ now()->toDateString() }}" class="t-input t-control" @readonly($saleItem) required>
+                                <input id="purchase_date" type="date" name="purchase_date" x-model="purchaseDate" :min="listedOn" max="{{ now(\App\Support\ShopDate::TIMEZONE)->toDateString() }}" class="t-input t-control" @readonly($saleItem) required>
                                 <p x-show="listedOn && ! dateTooEarly" style="display: none;" class="t-field-hint" x-text="'Earliest: ' + formatDate(listedOn) + ', when ' + returned.selected?.name + ' was added.'"></p>
                                 <p x-show="dateTooEarly" style="display: none;" class="mt-1.5 text-sm t-danger" role="alert" x-text="returned.selected?.name + ' was only added on ' + formatDate(listedOn) + '. Pick that date or later.'"></p>
                             </x-field>
@@ -87,7 +87,7 @@
                                 <dd class="tabular-nums t-text-heading" x-text="money(exchangedTotal)"></dd>
                             </div>
                             <div class="flex justify-between gap-4">
-                                <dt class="t-text-muted">Tax ({{ rtrim(rtrim(number_format($taxRate * 100, 2), '0'), '.') }}%)</dt>
+                                <dt class="t-text-muted" x-text="type === 'exchange' ? 'Net tax on exchange' : 'Refunded tax'"></dt>
                                 <dd class="tabular-nums t-text-heading" x-text="money(tax)"></dd>
                             </div>
                             <div class="flex justify-between items-baseline pt-3 mt-1 border-t t-border">
@@ -95,7 +95,7 @@
                                 <dd class="text-2xl font-semibold tracking-tight tabular-nums t-text-heading" x-text="money(Math.abs(balance))"></dd>
                             </div>
                         </dl>
-                        <p class="t-field-hint">{{ $saleItem ? 'Uses the price paid for this item on the selected receipt.' : 'Uses the price paid on the purchase date when that sale is on record, otherwise today’s price.' }}</p>
+                        <p class="t-field-hint">Refunds include the tax paid on the original receipt. Replacements use the current tax rate.</p>
 
                         @if ($errors->any())
                             <div class="mt-4 rounded-lg border px-3 py-2 text-sm t-danger-bg" role="alert">
@@ -150,8 +150,7 @@
                 },
 
                 choose(product) {
-                    // The day the product was added (UTC, the same day the server checks against)
-                    this.selected = { id: product.id, name: product.name, sku: product.sku, price: Number(product.price), quantity: product.quantity, listedOn: (product.created_at || '').slice(0, 10) };
+                    this.selected = { id: product.id, name: product.name, sku: product.sku, price: Number(product.price), quantity: product.quantity, listedOn: product.listed_on };
                     this.query = '';
                     this.results = [];
                     this.noResults = false;
@@ -162,7 +161,7 @@
                 type: @js(old('type', request('type') === 'exchange' ? 'exchange' : 'return')),
                 reason: @js(old('reason', '')),
                 quantity: @js(old('quantity') ? (int) old('quantity') : null),
-                purchaseDate: @js(old('purchase_date', $saleItem?->sale->created_at->toDateString() ?? '')),
+                purchaseDate: @js($saleItem ? \App\Support\ShopDate::localDate($saleItem->sale->created_at) : old('purchase_date', '')),
                 taxRate: @js($taxRate),
                 submitting: false,
                 returned: picker(),
@@ -193,7 +192,13 @@
                 },
 
                 get tax() {
-                    return (this.exchangedTotal - this.returnedTotal) * this.taxRate;
+                    const item = this.returned.selected;
+                    const refundCents = item?.returnableQuantity
+                        ? Math.round(item.refundableTaxCents * this.qty / item.returnableQuantity)
+                        : 0;
+                    const replacementCents = Math.round(this.exchangedTotal * 100);
+                    const rateBasisPoints = Math.round(this.taxRate * 10000);
+                    return (Math.round(replacementCents * rateBasisPoints / 10000) - refundCents) / 100;
                 },
 
                 get balance() {

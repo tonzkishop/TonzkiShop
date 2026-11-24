@@ -4,13 +4,37 @@ namespace Tests\Feature;
 
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_dashboard_and_quick_ranges_roll_over_at_philippine_midnight(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-31 16:05:00', 'UTC'));
+        $user = User::factory()->admin()->create();
+        Sale::factory()->create(['total' => 200, 'created_at' => '2026-12-31 15:59:59']);
+        $sale = Sale::factory()->create(['total' => 300, 'created_at' => '2026-12-31 16:00:00']);
+        SaleItem::factory()->for($sale)->create(['product_id' => null, 'description' => 'Repair', 'subtotal' => 300]);
+
+        $response = $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $this->assertSame(300.0, $response->viewData('revenueThisMonth'));
+        $this->assertSame(50.0, $response->viewData('revenueTrend'));
+        $this->assertSame(1, $response->viewData('ordersThisMonth'));
+        $this->assertSame(300.0, $response->viewData('laborThisMonth'));
+        $chart = $response->viewData('salesChart')->pluck('value', 'full_label');
+        $this->assertSame(300.0, $chart['January 2027']);
+        $this->assertSame(200.0, $chart['December 2026']);
+
+        $this->get(route('sales.index'))
+            ->assertSee(route('sales.index', ['from' => '2027-01-01', 'to' => '2027-01-31']))
+            ->assertSee(route('sales.index', ['from' => '2026-12-26', 'to' => '2027-01-01']));
+    }
 
     public function test_revenue_and_trend_come_from_real_sales(): void
     {

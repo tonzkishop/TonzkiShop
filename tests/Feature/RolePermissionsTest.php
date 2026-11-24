@@ -9,6 +9,7 @@ use App\Models\SaleItem;
 use App\Models\Service;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Support\ShopDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
@@ -136,7 +137,7 @@ class RolePermissionsTest extends TestCase
             'customer_phone' => '0917 123 4567',
             'sale_item_id' => $item->id,
             'product_id' => $product->id,
-            'purchase_date' => $sale->created_at->toDateString(),
+            'purchase_date' => ShopDate::localDate($sale->created_at),
             'reason' => 'change_of_mind',
             'type' => 'return',
             'quantity' => 1,

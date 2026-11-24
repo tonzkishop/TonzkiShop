@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ShopDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -56,6 +57,18 @@ class Sale extends Model
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         return $user->isAdmin() ? $query : $query->where('created_by', $user->id);
+    }
+
+    public function scopeForShopDates(Builder $query, mixed $from, mixed $to): Builder
+    {
+        if ($start = ShopDate::parse($from)) {
+            $query->where($query->qualifyColumn('created_at'), '>=', $start->utc());
+        }
+        if ($end = ShopDate::parse($to)) {
+            $query->where($query->qualifyColumn('created_at'), '<', $end->addDay()->utc());
+        }
+
+        return $query;
     }
 
     public function isReturnOrExchange(): bool

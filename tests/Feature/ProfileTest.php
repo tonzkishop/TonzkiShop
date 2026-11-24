@@ -98,6 +98,36 @@ class ProfileTest extends TestCase
         $this->assertDatabaseHas('sales', ['id' => $sale->id, 'created_by' => null]);
     }
 
+    public function test_last_active_admin_is_protected_even_when_staff_or_inactive_admins_exist(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->admin()->create(['is_active' => false]);
+        User::factory()->create();
+        $token = Password::createToken($admin);
+
+        $this->actingAs($admin)->get(route('profile.edit'))->assertSee('You are the only active admin');
+        $this->from(route('profile.edit'))->delete(route('profile.destroy'), ['password' => 'password'])
+            ->assertRedirect(route('profile.edit'))->assertSessionHasErrorsIn('userDeletion', 'account');
+
+        $this->assertAuthenticatedAs($admin);
+        $this->assertModelExists($admin);
+        $this->assertTrue(Password::tokenExists($admin, $token));
+    }
+
+    public function test_admin_can_delete_their_account_when_another_active_admin_remains(): void
+    {
+        $leaving = User::factory()->admin()->create();
+        $remaining = User::factory()->admin()->create();
+
+        $this->actingAs($leaving)->get(route('profile.edit'))->assertSee('Delete my account');
+        $this->delete(route('profile.destroy'), ['password' => 'password'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('login'));
+
+        $this->assertGuest();
+        $this->assertModelMissing($leaving);
+        $this->assertModelExists($remaining);
+    }
+
     public function test_correct_password_must_be_provided_to_delete_account(): void
     {
         $user = User::factory()->create();

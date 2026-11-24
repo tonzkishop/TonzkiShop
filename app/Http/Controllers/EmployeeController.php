@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Employee;
 use App\Services\PayrollService;
+use App\Support\ShopDate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class EmployeeController extends Controller
 {
@@ -42,7 +45,8 @@ class EmployeeController extends Controller
 
     public function store(Request $request)
     {
-        $employee = Employee::create($this->validated($request));
+        $data = $this->validated($request);
+        $employee = DB::transaction(fn () => Employee::create($data));
 
         return redirect()->route('employees.show', $employee)
             ->with('success', 'Employee added successfully.');
@@ -59,14 +63,15 @@ class EmployeeController extends Controller
 
         $pay = $payroll->forPeriod($from, $to, $employee)->first();
 
-        $month = Carbon::parse(now('Asia/Manila')->toDateString())->startOfMonth();
+        $month = now(ShopDate::TIMEZONE)->startOfMonth();
+        $monthlyPay = null;
         $salaryThisMonth = null;
-        if (! $employee->isCommission()) {
+        if (in_array('fixed', $pay['pay_types'] ?? [], true)) {
             $monthEnd = $month->copy()->endOfMonth();
             $monthlyPay = $from->isSameDay($month) && $to->isSameDay($monthEnd)
                 ? $pay
                 : $payroll->forPeriod($month, $monthEnd, $employee)->first();
-            $salaryThisMonth = $monthlyPay['total'] ?? 0;
+            $salaryThisMonth = $monthlyPay['fixed'] ?? 0;
         }
 
         $absences = $employee->absences()
@@ -74,7 +79,7 @@ class EmployeeController extends Controller
             ->orderByDesc('absent_on')
             ->get();
 
-        return view('employees.show', compact('employee', 'jobs', 'pay', 'absences', 'from', 'to', 'month', 'salaryThisMonth'));
+        return view('employees.show', compact('employee', 'jobs', 'pay', 'absences', 'from', 'to', 'month', 'monthlyPay', 'salaryThisMonth'));
     }
 
     public function markAbsent(Request $request, Employee $employee): RedirectResponse
@@ -86,13 +91,23 @@ class EmployeeController extends Controller
             $rules[] = 'after_or_equal:'.$employee->hired_at->toDateString();
         }
 
-        $employee->absences()->firstOrCreate($request->validate(['absent_on' => $rules]));
+        $date = $request->validate(['absent_on' => $rules])['absent_on'];
+        $period = $employee->payrollPeriods()->where('pay_type', 'fixed')->where('history_unknown', false)
+            ->whereNotNull('salary')->whereIn('pay_frequency', array_keys(Employee::PAY_FREQUENCIES))
+            ->where(fn ($q) => $q->whereNull('starts_on')->orWhere('starts_on', '<=', $date))
+            ->where(fn ($q) => $q->whereNull('ends_on')->orWhere('ends_on', '>=', $date))->exists();
+        if (! $period || $date < $employee->firstPayrollDate()) {
+            throw ValidationException::withMessages(['absent_on' => 'Choose a date when the employee was earning a fixed salary.']);
+        }
+        $employee->absences()->firstOrCreate(['absent_on' => $date]);
 
         return back()->with('success', 'Absence recorded.');
     }
 
     public function clearAbsence(Request $request, Employee $employee): RedirectResponse
     {
+        abort_if($employee->removed_at !== null, 404);
+
         $data = $request->validate(['absent_on' => 'required|date_format:Y-m-d']);
         $employee->absences()->where('absent_on', $data['absent_on'])->delete();
 
@@ -110,8 +125,7 @@ class EmployeeController extends Controller
     {
         abort_if($employee->removed_at !== null, 404);
 
-        $updated = Employee::whereKey($employee->id)->whereNull('removed_at')->update($this->validated($request));
-        abort_unless($updated, 404);
+        $this->updateEmployee($employee, $this->validated($request));
 
         return redirect()->route('employees.show', $employee)
             ->with('success', 'Employee updated successfully.');
@@ -122,7 +136,7 @@ class EmployeeController extends Controller
      */
     public function destroy(Employee $employee)
     {
-        $employee->update(['is_active' => false]);
+        $this->updateEmployee($employee, ['is_active' => false]);
 
         return redirect()->route('employees.index')
             ->with('success', "{$employee->name} was deactivated.");
@@ -130,8 +144,7 @@ class EmployeeController extends Controller
 
     public function reactivate(Employee $employee)
     {
-        $updated = Employee::whereKey($employee->id)->whereNull('removed_at')->update(['is_active' => true]);
-        abort_unless($updated, 404);
+        $this->updateEmployee($employee, ['is_active' => true]);
 
         return redirect()->route('employees.show', $employee)
             ->with('success', "{$employee->name} is active again.");
@@ -166,6 +179,16 @@ class EmployeeController extends Controller
                 'jobs' => $rows->sum('jobs'),
             ],
         ]);
+    }
+
+    private function updateEmployee(Employee $employee, array $changes): void
+    {
+        DB::transaction(function () use ($employee, $changes): void {
+            $locked = Employee::whereKey($employee->id)->whereNull('removed_at')->lockForUpdate()->firstOrFail();
+            $locked->fill($changes);
+            $locked->recordPayrollChange();
+            $locked->save();
+        });
     }
 
     private function validated(Request $request): array
@@ -204,23 +227,10 @@ class EmployeeController extends Controller
      */
     private function period(Request $request): array
     {
-        $today = now('Asia/Manila')->toDateString();
-        $from = $this->date($request->query('from')) ?? Carbon::parse($today)->startOfMonth();
-        $to = $this->date($request->query('to')) ?? Carbon::parse($today)->endOfMonth();
+        $today = now(ShopDate::TIMEZONE);
+        $from = ShopDate::parse($request->query('from')) ?? $today->copy()->startOfMonth();
+        $to = ShopDate::parse($request->query('to')) ?? $today->copy()->endOfMonth()->startOfDay();
 
         return $from->gt($to) ? [$to, $from] : [$from, $to];
-    }
-
-    private function date(?string $value): ?Carbon
-    {
-        if (! $value) {
-            return null;
-        }
-
-        try {
-            return Carbon::parse($value);
-        } catch (\Throwable) {
-            return null;
-        }
     }
 }

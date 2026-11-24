@@ -30,6 +30,63 @@ class ProductTest extends TestCase
         ], $overrides);
     }
 
+    private function editPayload(Product $product, array $overrides = []): array
+    {
+        return $this->payload($product->category, array_merge([
+            'quantity' => $product->quantity,
+            'original_quantity' => $product->quantity,
+        ], $overrides));
+    }
+
+    public function test_editing_a_price_after_the_last_unit_is_sold_keeps_the_product_out_of_stock(): void
+    {
+        $product = Product::factory()->create(['quantity' => 1, 'price' => 100]);
+        $edit = $this->editPayload($product, ['price' => 125]);
+        $this->actingAs(User::factory()->admin()->create())->get(route('inventory.edit', $product))
+            ->assertSee('name="original_quantity" value="1"', false);
+        $this->post(route('sales.store'), ['items' => [['product_id' => $product->id, 'quantity' => 1]]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(0, $product->fresh()->quantity);
+
+        $this->put(route('inventory.update', $product), $edit)
+            ->assertRedirect(route('inventory.show', $product));
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 0, 'price' => 125]);
+        $this->assertDatabaseMissing('inventory_movements', ['product_id' => $product->id, 'type' => 'ADJUSTMENT']);
+    }
+
+    public function test_a_conflicting_adjustment_requires_review_and_can_be_retried_with_live_stock(): void
+    {
+        $product = Product::factory()->create(['quantity' => 6, 'price' => 100]);
+        $edit = $this->editPayload($product, ['quantity' => 9, 'price' => 125]);
+        $this->actingAs(User::factory()->admin()->create());
+        $product->update(['quantity' => 5]);
+
+        $this->from(route('inventory.edit', $product))->put(route('inventory.update', $product), $edit)
+            ->assertRedirect(route('inventory.edit', $product))
+            ->assertSessionHasErrors('quantity')
+            ->assertSessionHasInput('quantity', 5)
+            ->assertSessionHasInput('original_quantity', 5)
+            ->assertSessionHasInput('price', 125);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 5, 'price' => 100]);
+        $this->assertDatabaseMissing('inventory_movements', ['product_id' => $product->id, 'type' => 'ADJUSTMENT']);
+
+        $this->put(route('inventory.update', $product), $this->editPayload($product, ['quantity' => 8, 'price' => 125]))
+            ->assertRedirect(route('inventory.show', $product));
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 8, 'price' => 125]);
+        $this->assertDatabaseHas('inventory_movements', ['product_id' => $product->id, 'type' => 'ADJUSTMENT', 'quantity' => 3]);
+    }
+
+    public function test_an_old_form_without_a_stock_snapshot_cannot_overwrite_the_current_quantity(): void
+    {
+        $product = Product::factory()->create(['quantity' => 0, 'price' => 100]);
+        $edit = $this->payload($product->category, ['quantity' => 1, 'price' => 125]);
+
+        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $edit)
+            ->assertSessionHasErrors('quantity');
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 0, 'price' => 100]);
+    }
+
     public function test_unused_inactive_product_and_its_photos_can_be_deleted(): void
     {
         Storage::fake('public');
@@ -167,7 +224,7 @@ class ProductTest extends TestCase
         $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
         Storage::disk('public')->put('products/old.jpg', 'old photo');
 
-        $this->actingAs($user)->put(route('inventory.update', $product), $this->payload($category, [
+        $this->actingAs($user)->put(route('inventory.update', $product), $this->editPayload($product, [
             'images' => [UploadedFile::fake()->image('c.jpg')],
         ]))->assertRedirect();
 
@@ -181,7 +238,7 @@ class ProductTest extends TestCase
         $product = Product::factory()->create(['sku' => 'DR-1']);
         $old = $product->images()->create(['storage_path' => 'products/missing.jpg', 'url' => 'storage/products/missing.jpg', 'is_primary' => true]);
 
-        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->editPayload($product, [
             'images' => [UploadedFile::fake()->image('replacement.jpg')],
         ]))->assertRedirect(route('inventory.show', $product));
 
@@ -214,7 +271,7 @@ class ProductTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
         $this->get(route('inventory.edit', $product))->assertOk()->assertSee('name="remove_images[]"', false);
 
-        $this->put(route('inventory.update', $product), $this->payload($product->category, ['remove_images' => [$removed->id]]))
+        $this->put(route('inventory.update', $product), $this->editPayload($product, ['remove_images' => [$removed->id]]))
             ->assertRedirect(route('inventory.show', $product));
 
         $this->assertDatabaseMissing('product_images', ['id' => $removed->id]);
@@ -231,14 +288,14 @@ class ProductTest extends TestCase
         Storage::disk('public')->put($image->storage_path, 'old photo');
         $this->actingAs(User::factory()->admin()->create());
 
-        $this->put(route('inventory.update', $product), $this->payload($product->category, ['remove_images' => [$image->id]]))
+        $this->put(route('inventory.update', $product), $this->editPayload($product, ['remove_images' => [$image->id]]))
             ->assertRedirect(route('inventory.show', $product));
 
         $this->assertSame(0, $product->images()->count());
         Storage::disk('public')->assertMissing($image->storage_path);
         $this->get(route('inventory.show', $product))->assertOk();
 
-        $this->put(route('inventory.update', $product), $this->payload($product->category, [
+        $this->put(route('inventory.update', $product), $this->editPayload($product, [
             'images' => [UploadedFile::fake()->image('replacement.jpg')],
         ]))->assertRedirect(route('inventory.show', $product));
 
@@ -253,7 +310,7 @@ class ProductTest extends TestCase
         $image = $product->images()->create(['storage_path' => 'products/old.jpg', 'url' => 'storage/products/old.jpg', 'is_primary' => true]);
         Storage::disk('public')->put($image->storage_path, 'old photo');
 
-        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->editPayload($product, [
             'remove_images' => [$image->id],
             'images' => [UploadedFile::fake()->image('new.jpg')],
         ]))->assertRedirect(route('inventory.show', $product));
@@ -272,7 +329,7 @@ class ProductTest extends TestCase
         $image = $other->images()->create(['storage_path' => 'products/other.jpg', 'url' => 'storage/products/other.jpg', 'is_primary' => true]);
         Storage::disk('public')->put($image->storage_path, 'other photo');
 
-        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->editPayload($product, [
             'remove_images' => [$image->id],
         ]))->assertSessionHasErrors('remove_images.0');
 
@@ -287,7 +344,7 @@ class ProductTest extends TestCase
         $image = $product->images()->create(['storage_path' => 'products/keep.jpg', 'url' => 'storage/products/keep.jpg', 'is_primary' => true]);
         Storage::disk('public')->put($image->storage_path, 'kept photo');
 
-        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->payload($product->category, [
+        $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $this->editPayload($product, [
             'name' => '', 'remove_images' => [$image->id],
         ]))->assertSessionHasErrors('name');
 
@@ -308,7 +365,7 @@ class ProductTest extends TestCase
         ]);
         $inactive = route('inventory.index', ['tab' => 'inactive']);
 
-        $this->actingAs($user)->put(route('inventory.update', $product), $this->payload($category, ['status' => 'inactive']))
+        $this->actingAs($user)->put(route('inventory.update', $product), $this->editPayload($product, ['status' => 'inactive']))
             ->assertRedirect($inactive)
             ->assertSessionHas('success', 'Product moved to Inactive products.');
 
@@ -353,7 +410,7 @@ class ProductTest extends TestCase
             ->assertSee('id="minimum_stock"', false)
             ->assertDontSee('type="hidden" name="minimum_stock"', false);
 
-        $this->actingAs($user)->put(route('inventory.update', $product), $this->payload($category, ['minimum_stock' => 12]))
+        $this->actingAs($user)->put(route('inventory.update', $product), $this->editPayload($product, ['minimum_stock' => 12]))
             ->assertRedirect();
 
         $this->assertSame(12, $product->fresh()->minimum_stock);

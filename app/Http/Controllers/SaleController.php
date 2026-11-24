@@ -11,11 +11,11 @@ use App\Models\SaleItem;
 use App\Models\Service;
 use App\Services\SaleService;
 use App\Support\Money;
+use App\Support\ShopDate;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -76,7 +76,7 @@ class SaleController extends Controller
         }
     }
 
-    public function createReturn(Request $request)
+    public function createReturn(Request $request, SaleService $saleService)
     {
         if (! $request->filled('sale_item_id')) {
             return redirect()->route('sales.index')->with('error', 'Start a return from the original sale.');
@@ -100,8 +100,10 @@ class SaleController extends Controller
             'name' => $saleItem->product->name,
             'sku' => $saleItem->product->sku,
             'price' => (float) $saleItem->unit_price,
+            'refundableTaxCents' => $saleService->remainingRefundTaxCents($saleItem),
+            'returnableQuantity' => $saleItem->returnable_quantity,
             'quantity' => $saleItem->product->quantity,
-            'listedOn' => $saleItem->product->created_at->toDateString(),
+            'listedOn' => ShopDate::localDate($saleItem->product->created_at),
         ] : null;
 
         return view('sales.return', ['reasons' => Sale::RETURN_REASONS, 'saleItem' => $saleItem, 'selectedProduct' => $selectedProduct]);
@@ -185,7 +187,7 @@ class SaleController extends Controller
                     $sale->items->whereNotNull('product_id')->sum('quantity'),
                     $sale->items->filter(fn (SaleItem $item) => $item->isService())->sum('quantity'),
                     number_format((float) $sale->subtotal, 2, '.', ''),
-                    rtrim(rtrim(number_format($sale->tax_rate * 100, 2, '.', ''), '0'), '.').'%',
+                    ($sale->type === 'exchange' ? 'Replacement: ' : '').rtrim(rtrim(number_format($sale->tax_rate * 100, 2, '.', ''), '0'), '.').'%',
                     number_format((float) $sale->tax_amount, 2, '.', ''),
                     number_format((float) $sale->total, 2, '.', ''),
                     number_format((float) $sale->items->sum('commission'), 2, '.', ''),
@@ -221,27 +223,6 @@ class SaleController extends Controller
             }
         }
 
-        if ($from = $this->date($request->query('from'))) {
-            $query->where('created_at', '>=', $from->startOfDay());
-        }
-
-        if ($to = $this->date($request->query('to'))) {
-            $query->where('created_at', '<=', $to->endOfDay());
-        }
-
-        return $query;
-    }
-
-    private function date(?string $value): ?Carbon
-    {
-        if (! $value) {
-            return null;
-        }
-
-        try {
-            return Carbon::parse($value);
-        } catch (\Throwable) {
-            return null;
-        }
+        return $query->forShopDates($request->query('from'), $request->query('to'));
     }
 }

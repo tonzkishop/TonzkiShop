@@ -3,7 +3,8 @@
 namespace App\Services;
 
 use App\Models\Employee;
-use App\Models\SaleItem;
+use App\Models\Sale;
+use App\Support\ShopDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -21,56 +22,112 @@ class PayrollService
      */
     public function forPeriod(Carbon $from, Carbon $to, ?Employee $employee = null): Collection
     {
-        $from = $from->copy()->startOfDay();
-        $to = $to->copy()->endOfDay();
+        $firstDay = $from->toDateString();
+        $lastDay = $to->toDateString();
 
-        // Completed jobs in the period, grouped per employee
-        $jobs = SaleItem::query()
-            ->whereNotNull('employee_id')
-            ->when($employee, fn ($q) => $q->where('employee_id', $employee->id))
-            ->whereHas('sale', fn ($q) => $q->where('status', 'completed')->whereBetween('created_at', [$from, $to]))
-            ->selectRaw('employee_id, COUNT(*) as jobs, SUM(subtotal) as labor, SUM(commission) as commission')
-            ->groupBy('employee_id')
+        $jobs = Sale::where('sales.status', 'completed')->forShopDates($firstDay, $lastDay)
+            ->join('sale_items', 'sale_items.sale_id', '=', 'sales.id')
+            ->whereNotNull('sale_items.employee_id')
+            ->when($employee, fn ($q) => $q->where('sale_items.employee_id', $employee->id))
+            ->selectRaw('sale_items.employee_id, sales.created_at as sold_at, COUNT(*) as jobs, SUM(sale_items.subtotal) as labor, SUM(sale_items.commission) as commission')
+            ->groupBy('sale_items.employee_id', 'sales.created_at')
+            ->toBase()
             ->get()
-            ->keyBy('employee_id');
+            ->groupBy('employee_id');
 
-        $absencesInPeriod = fn ($query) => $query->whereBetween('absent_on', [$from->toDateString(), $to->toDateString()]);
+        $overlaps = fn ($q) => $q
+            ->where(fn ($q) => $q->whereNull('starts_on')->orWhere('starts_on', '<=', $lastDay))
+            ->where(fn ($q) => $q->whereNull('ends_on')->orWhere('ends_on', '>=', $firstDay));
 
         return Employee::query()
-            ->with(['absences' => $absencesInPeriod])
+            ->withExists('payrollPeriods')
+            ->with(['payrollPeriods' => $overlaps, 'absences' => fn ($q) => $q->whereBetween('absent_on', [$firstDay, $lastDay])])
             ->when($employee, fn ($q) => $q->whereKey($employee->id))
-            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $jobs->keys()))
+            ->where(fn ($q) => $q->whereHas('payrollPeriods', $overlaps)->orWhereIn('id', $jobs->keys()))
             ->orderBy('name')
             ->get()
-            ->map(function (Employee $employee) use ($jobs, $from, $to) {
-                $row = $jobs->get($employee->id);
-                $commission = (float) ($row->commission ?? 0);
-                $fixed = $employee->isCommission() ? 0.0 : $this->proratedSalary($employee, $from, $to);
-                $deduction = $employee->isCommission() ? 0.0 : min($fixed, $this->absenceDeduction($employee));
-                $fixed = round($fixed - $deduction, 2);
+            ->map(function (Employee $employee) use ($jobs, $firstDay, $lastDay) {
+                $work = $jobs->get($employee->id, collect());
+                $salary = $this->salaryBreakdown($employee, $firstDay, $lastDay);
+                if ($work->isEmpty() && ! $salary['pay_types']) {
+                    return null;
+                }
 
-                return [
+                $commission = $this->earnedCommission($employee, $work);
+                if (! $salary['pay_types'] && $commission > 0) {
+                    $salary['pay_types'][] = 'commission';
+                }
+
+                return $salary + [
                     'employee' => $employee,
-                    'jobs' => (int) ($row->jobs ?? 0),
-                    'absences' => $employee->absences->count(),
-                    'absence_deduction' => $deduction,
-                    'labor' => (float) ($row->labor ?? 0),
+                    'jobs' => (int) $work->sum('jobs'),
+                    'labor' => (float) $work->sum('labor'),
                     'commission' => $commission,
-                    'fixed' => $fixed,
-                    'total' => $employee->isCommission() ? $commission : $fixed,
+                    'total' => round($salary['fixed'] + $commission, 2),
                 ];
-            });
+            })->filter()->values();
     }
 
-    private function absenceDeduction(Employee $employee): float
+    private function earnedCommission(Employee $employee, Collection $work): float
     {
-        $rate = (float) $employee->salary;
+        // For a former employee with no pay history, the job records are the only record of commission.
+        if (! $employee->payroll_periods_exists) {
+            return $employee->isCommission() ? round($work->sum('commission'), 2) : 0.0;
+        }
 
-        return round($employee->absences->sum(fn ($absence) => match ($employee->pay_frequency) {
-            'daily' => $rate,
-            'weekly' => $rate / 7,
-            default => $rate / $absence->absent_on->daysInMonth,
+        $commissionPeriods = $employee->payrollPeriods->where('pay_type', 'commission');
+        $firstDate = $employee->firstPayrollDate();
+
+        return round($work->sum(function ($receipt) use ($commissionPeriods, $firstDate): float {
+            $day = ShopDate::localDate(Carbon::parse($receipt->sold_at, 'UTC'));
+            $eligible = $commissionPeriods->contains(fn ($period) => $day >= ($period->starts_on ?? $firstDate)
+                && ($period->ends_on === null || $day <= $period->ends_on));
+
+            return $eligible ? (float) $receipt->commission : 0.0;
         }), 2);
+    }
+
+    /** @return array{fixed: float, absence_deduction: float, absences: int, history_unknown: bool, pay_types: list<string>} */
+    private function salaryBreakdown(Employee $employee, string $firstDay, string $lastDay): array
+    {
+        $gross = $deduction = 0.0;
+        $absenceCount = 0;
+        $unknown = false;
+        $types = [];
+        $eligibleFrom = max($firstDay, $employee->firstPayrollDate());
+        foreach ($employee->payrollPeriods as $period) {
+            $start = max($eligibleFrom, $period->starts_on ?? $eligibleFrom);
+            $end = min($lastDay, $period->ends_on ?? $lastDay);
+            if ($start > $end) {
+                continue;
+            }
+            $types[$period->pay_type] = $period->pay_type;
+            if ($period->pay_type !== 'fixed') {
+                continue;
+            }
+            if ($period->history_unknown || $period->salary === null || ! isset(Employee::PAY_FREQUENCIES[$period->pay_frequency])) {
+                $unknown = true;
+
+                continue;
+            }
+            $rate = (float) $period->salary;
+            $gross += $this->periodAmount($rate, $period->pay_frequency, Carbon::parse($start), Carbon::parse($end));
+            foreach ($employee->absences as $absence) {
+                $day = $absence->absent_on;
+                if ($day->toDateString() >= $start && $day->toDateString() <= $end) {
+                    $absenceCount++;
+                    $deduction += $this->periodAmount($rate, $period->pay_frequency, $day, $day);
+                }
+            }
+        }
+
+        return [
+            'fixed' => round(max(0, $gross - $deduction), 2),
+            'absence_deduction' => round($deduction, 2),
+            'absences' => $absenceCount,
+            'history_unknown' => $unknown,
+            'pay_types' => array_values($types),
+        ];
     }
 
     /**
@@ -78,19 +135,20 @@ class PayrollService
      */
     public function proratedSalary(Employee $employee, Carbon $from, Carbon $to): float
     {
-        $rate = (float) $employee->salary;
+        $pay = $this->forPeriod($from, $to, $employee)->first();
 
-        if ($rate <= 0) {
-            return 0.0;
-        }
+        return $pay ? round($pay['fixed'] + $pay['absence_deduction'], 2) : 0.0;
+    }
 
-        $days = (int) $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1;
+    private function periodAmount(float $rate, string $frequency, Carbon $from, Carbon $to): float
+    {
+        $days = (int) $from->diffInDays($to) + 1;
 
-        return round(match ($employee->pay_frequency) {
+        return match ($frequency) {
             'daily' => $rate * $days,
             'weekly' => $rate * $days / 7,
             default => $this->monthlyShare($from, $to) * $rate,
-        }, 2);
+        };
     }
 
     /**

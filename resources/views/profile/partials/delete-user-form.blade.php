@@ -6,6 +6,7 @@
     <summary class="t-btn t-btn-secondary cursor-pointer list-none">{{ __('Delete my account') }}</summary>
 
     <form method="POST" action="{{ route('profile.destroy') }}" class="mt-5 space-y-4">
+        <x-input-error :messages="$errors->userDeletion->get('account')" />
         @csrf
         @method('DELETE')
 

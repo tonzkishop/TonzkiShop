@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Support\ShopDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -18,15 +19,7 @@ class ReportService
      */
     public function salesReport(?string $startDate = null, ?string $endDate = null): array
     {
-        $query = Sale::where('status', 'completed');
-
-        if ($startDate) {
-            $query->whereDate('created_at', '>=', $startDate);
-        }
-
-        if ($endDate) {
-            $query->whereDate('created_at', '<=', $endDate);
-        }
+        $query = Sale::where('status', 'completed')->forShopDates($startDate, $endDate);
 
         $saleIds = (clone $query)->pluck('id');
 
@@ -90,7 +83,7 @@ class ReportService
 
     public const CHART_GROUPS = ['day' => 'Day', 'week' => 'Week', 'month' => 'Month', 'year' => 'Year'];
 
-    /** Most bars the chart shows; a longer range keeps only the latest ones. */
+    /** Longer ranges combine their earliest periods into the first bar. */
     private const CHART_MAX_BARS = 120;
 
     /**
@@ -100,16 +93,27 @@ class ReportService
      * sized to the grouping. Bucketed in PHP so it works the same on SQLite and
      * PostgreSQL.
      *
-     * @return array{group: string, labels: list<string>, values: list<float>}
+     * @return array{group: string, labels: list<string>, values: list<float>, range: ?string}
      */
     public function revenueChart(string $group = 'month', ?string $startDate = null, ?string $endDate = null): array
     {
         $group = array_key_exists($group, self::CHART_GROUPS) ? $group : 'month';
 
-        $endDate = $this->parseDate($endDate);
-        $startDate = $this->parseDate($startDate);
+        $startDate = ShopDate::parse($startDate);
+        $endDate = ShopDate::parse($endDate);
+        $completed = Sale::where('status', 'completed');
+        $today = Carbon::today(ShopDate::TIMEZONE);
 
-        $end = $this->periodStart($endDate ?? Carbon::now(), $group);
+        if ($endDate && ! $startDate) {
+            $earliest = (clone $completed)->forShopDates(null, $endDate->toDateString())->oldest()->first(['created_at']);
+            $startDate = $earliest?->created_at->setTimezone(ShopDate::TIMEZONE)->startOfDay() ?? $endDate;
+        } elseif ($startDate && ! $endDate) {
+            $latest = (clone $completed)->forShopDates($startDate->toDateString(), null)->latest()->first(['created_at']);
+            $endDate = max($today, $latest?->created_at->setTimezone(ShopDate::TIMEZONE)->startOfDay() ?? $startDate);
+        }
+        $endDate ??= $today;
+
+        $end = $this->periodStart($endDate, $group);
         $start = $startDate
             ? $this->periodStart($startDate, $group)
             : match ($group) {
@@ -119,47 +123,46 @@ class ReportService
                 'year' => $end->copy()->subYears(4),
             };
 
-        // Bucket keys from start to end, oldest first
         $buckets = [];
-        for ($cursor = $start->copy(); $cursor <= $end; $cursor = $this->nextPeriod($cursor, $group)) {
+        for ($cursor = $end->copy(); $cursor >= $start && count($buckets) < self::CHART_MAX_BARS; $cursor->subUnit($group)) {
             $buckets[$cursor->format('Y-m-d')] = 0.0;
         }
-        $buckets = array_slice($buckets, -self::CHART_MAX_BARS, null, true);
+        $buckets = array_reverse($buckets, true);
 
-        if (! $buckets) {
-            return ['group' => $group, 'labels' => [], 'values' => []];
+        if (! $buckets || ($startDate && $startDate->gt($endDate))) {
+            return ['group' => $group, 'labels' => [], 'values' => [], 'range' => null];
         }
 
-        $first = Carbon::parse(array_key_first($buckets));
+        $rangeStart = $startDate ?? $start;
+        $recentStart = $rangeStart;
+        $combinedThrough = null;
+        $firstKey = array_key_first($buckets);
+        $firstBar = Carbon::parse($firstKey, ShopDate::TIMEZONE);
+        if ($firstBar->gt($start)) {
+            $recentStart = $firstBar->copy()->addUnit($group);
+            $combinedThrough = $recentStart->copy()->subDay();
+            $buckets[$firstKey] = (float) (clone $completed)
+                ->forShopDates($rangeStart->toDateString(), $combinedThrough->toDateString())->sum('total');
+        }
 
-        $sales = Sale::where('status', 'completed')
-            ->where('created_at', '>=', $first)
-            ->where('created_at', '<', $this->nextPeriod($end->copy(), $group))
-            ->get(['created_at', 'total']);
-
+        $sales = $completed->forShopDates($recentStart->toDateString(), $endDate->toDateString())
+            ->select(['created_at', 'total'])->cursor();
         foreach ($sales as $sale) {
-            $key = $this->periodStart($sale->created_at, $group)->format('Y-m-d');
-            if (isset($buckets[$key])) {
-                $buckets[$key] += (float) $sale->total;
-            }
+            $key = $this->periodStart($sale->created_at->setTimezone(ShopDate::TIMEZONE), $group)->toDateString();
+            $buckets[$key] += (float) $sale->total;
         }
 
-        $labels = array_map(fn ($key) => $this->periodLabel(Carbon::parse($key), $group, $first, $end), array_keys($buckets));
+        $labels = array_map(fn ($key) => $this->periodLabel(Carbon::parse($key, ShopDate::TIMEZONE), $group, $start, $end), array_keys($buckets));
+        if ($combinedThrough) {
+            $labels[0] = 'Through '.$combinedThrough->format('M j, Y');
+        }
 
         return [
             'group' => $group,
             'labels' => $labels,
             'values' => array_map(fn ($v) => round($v, 2), array_values($buckets)),
+            'range' => $rangeStart->format('M j, Y').' – '.$endDate->format('M j, Y'),
         ];
-    }
-
-    private function parseDate(?string $value): ?Carbon
-    {
-        try {
-            return $value ? Carbon::parse($value) : null;
-        } catch (\Throwable) {
-            return null;
-        }
     }
 
     private function periodStart(Carbon $date, string $group): Carbon
@@ -169,16 +172,6 @@ class ReportService
             'week' => $date->copy()->startOfWeek(Carbon::MONDAY),
             'month' => $date->copy()->startOfMonth(),
             'year' => $date->copy()->startOfYear(),
-        };
-    }
-
-    private function nextPeriod(Carbon $date, string $group): Carbon
-    {
-        return match ($group) {
-            'day' => $date->addDay(),
-            'week' => $date->addWeek(),
-            'month' => $date->addMonthNoOverflow(),
-            'year' => $date->addYear(),
         };
     }
 
@@ -235,15 +228,7 @@ class ReportService
     {
         $jobs = SaleItem::query()
             ->labor()
-            ->whereHas('sale', function ($q) use ($startDate, $endDate) {
-                $q->where('status', 'completed');
-                if ($startDate) {
-                    $q->whereDate('created_at', '>=', $startDate);
-                }
-                if ($endDate) {
-                    $q->whereDate('created_at', '<=', $endDate);
-                }
-            });
+            ->whereHas('sale', fn ($q) => $q->where('status', 'completed')->forShopDates($startDate, $endDate));
 
         $topServices = (clone $jobs)
             ->selectRaw('service_id, MAX(description) as description, SUM(quantity) as jobs, SUM(subtotal) as revenue, SUM(commission) as commission')

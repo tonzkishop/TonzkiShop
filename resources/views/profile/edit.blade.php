@@ -44,7 +44,11 @@
             <p class="mt-1 text-sm t-text-muted">Permanently remove your account. This can't be undone.</p>
         </div>
         <x-card class="lg:col-span-2">
-            @include('profile.partials.delete-user-form')
+            @if ($canDeleteAccount)
+                @include('profile.partials.delete-user-form')
+            @else
+                <p class="text-sm t-text-secondary">You are the only active admin. <a class="t-link" href="{{ route('register') }}">Create another admin</a> before deleting this account.</p>
+            @endif
         </x-card>
     </section>
 </x-app-layout>

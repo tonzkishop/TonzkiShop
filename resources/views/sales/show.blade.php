@@ -88,7 +88,7 @@
                         <dd class="tabular-nums t-text-heading">@money($sale->subtotal)</dd>
                     </div>
                     <div class="flex justify-between gap-6">
-                        <dt class="t-text-muted">Tax ({{ rtrim(rtrim(number_format($sale->tax_rate * 100, 2), '0'), '.') }}%)</dt>
+                        <dt class="t-text-muted">{{ $sale->type === 'exchange' ? 'Net tax on exchange' : 'Tax ('.rtrim(rtrim(number_format($sale->tax_rate * 100, 2), '0'), '.').'%)' }}</dt>
                         <dd class="tabular-nums t-text-heading">@money($sale->tax_amount)</dd>
                     </div>
                     <div class="flex justify-between gap-6 pt-3 mt-1 border-t t-border">

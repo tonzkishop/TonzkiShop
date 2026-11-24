@@ -28,6 +28,59 @@ class Employee extends Model
         'is_active',
     ];
 
+    protected $attributes = ['is_active' => true];
+
+    protected static function booted(): void
+    {
+        static::created(function (self $employee): void {
+            if ($employee->is_active) {
+                $employee->payrollPeriods()->create($employee->only(['pay_type', 'salary', 'pay_frequency']));
+            }
+        });
+    }
+
+    public function payrollPeriods(): HasMany
+    {
+        return $this->hasMany(EmployeePayrollPeriod::class);
+    }
+
+    public function firstPayrollDate(): string
+    {
+        return $this->hired_at?->toDateString() ?? $this->created_at->copy()->setTimezone('Asia/Manila')->toDateString();
+    }
+
+    /** Update status under the employee row lock held by the caller. */
+    public function recordPayrollChange(): void
+    {
+        if (! $this->isDirty(['is_active', 'pay_type', 'salary', 'pay_frequency'])) {
+            return;
+        }
+
+        $today = now('Asia/Manila')->toDateString();
+        if (! $this->is_active) {
+            $this->payrollPeriods()->whereNull('ends_on')->update(['ends_on' => $today]);
+
+            return;
+        }
+
+        $yesterday = Carbon::parse($today)->subDay()->toDateString();
+        if ($this->isDirty('is_active')) {
+            $this->payrollPeriods()->where('history_unknown', true)->where('ends_on', $today)->update(['ends_on' => $yesterday]);
+        }
+        $prior = $this->payrollPeriods()->where('history_unknown', false)
+            ->where(fn ($q) => $q->whereNull('ends_on')->orWhere('ends_on', $today))->latest('id')->first();
+        $terms = $this->only(['pay_type', 'salary', 'pay_frequency']);
+        // Jobs already earned today keep their commission when fixed pay starts.
+        $preserveTodaysJobs = $prior?->pay_type === 'commission' && $this->pay_type === 'fixed';
+        if ($prior && $prior->starts_on === $today && ! $preserveTodaysJobs) {
+            $prior->update($terms + ['ends_on' => null]);
+
+            return;
+        }
+        $prior?->update(['ends_on' => $preserveTodaysJobs ? $today : $yesterday]);
+        $this->payrollPeriods()->create($terms + ['starts_on' => $today]);
+    }
+
     protected function casts(): array
     {
         return [
@@ -84,6 +137,6 @@ class Employee extends Model
     {
         return $this->jobs()
             ->whereHas('sale', fn ($q) => $q->where('status', 'completed')
-                ->whereBetween('created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()]));
+                ->forShopDates($from->toDateString(), $to->toDateString()));
     }
 }

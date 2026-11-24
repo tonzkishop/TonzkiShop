@@ -11,6 +11,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
@@ -194,6 +195,7 @@ class ProductController extends Controller
             'images.*' => 'image|max:4096',
             'remove_images' => 'nullable|array',
             'remove_images.*' => ['integer', 'distinct', Rule::exists('product_images', 'id')->where('product_id', $product->id)],
+            'original_quantity' => 'sometimes|required|integer|min:0',
         ]);
 
         $validated['is_active'] = $validated['status'] === 'active';
@@ -202,14 +204,27 @@ class ProductController extends Controller
             $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
             abort_unless($product->is_active, 404);
 
-            if ($product->quantity != $validated['quantity']) {
+            $newQuantity = (int) Arr::pull($validated, 'quantity');
+            $originalQuantity = Arr::pull($validated, 'original_quantity');
+            $originalQuantity = $originalQuantity === null ? null : (int) $originalQuantity;
+
+            if ($newQuantity !== $originalQuantity && $newQuantity !== $product->quantity) {
+                if ($originalQuantity !== $product->quantity) {
+                    // Redisplay live stock and preserve other edits when validation redirects back.
+                    $request->merge(['quantity' => $product->quantity, 'original_quantity' => $product->quantity]);
+                    throw ValidationException::withMessages([
+                        'quantity' => "Stock is now {$product->quantity}. Review the quantity and save again.",
+                    ]);
+                }
+
                 $product->inventoryMovements()->create([
                     'type' => 'ADJUSTMENT',
-                    'quantity' => $validated['quantity'] - $product->quantity,
+                    'quantity' => $newQuantity - $product->quantity,
                     'previous_quantity' => $product->quantity,
-                    'new_quantity' => $validated['quantity'],
+                    'new_quantity' => $newQuantity,
                     'created_by' => auth()->id(),
                 ]);
+                $product->quantity = $newQuantity;
             }
 
             $product->update(Arr::except($validated, ['images', 'remove_images']));

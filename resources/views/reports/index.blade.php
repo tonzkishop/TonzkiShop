@@ -198,7 +198,7 @@
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
             @php $groupLabel = strtolower(\App\Services\ReportService::CHART_GROUPS[$chart['group']]); @endphp
-            <x-card class="xl:col-span-2" :title="'Revenue by '.$groupLabel" :description="($start_date || $end_date ? 'Selected range' : 'Recent '.\Illuminate\Support\Str::plural($groupLabel)).', completed sales'">
+            <x-card class="xl:col-span-2" :title="'Revenue by '.$groupLabel" :description="$chart['range'] ? $chart['range'].' · Completed sales' : 'No dates in this range'">
                 <x-slot name="actions">
                     <nav class="t-segmented" aria-label="Group revenue by">
                         @foreach (\App\Services\ReportService::CHART_GROUPS as $key => $label)

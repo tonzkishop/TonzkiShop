@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Support\ShopDate;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -33,7 +34,7 @@ class StoreSaleReturnRequest extends FormRequest
             'sale_item_id' => 'required|integer|exists:sale_items,id',
             'customer_name' => 'required|string|max:255',
             'customer_phone' => 'required|string|max:50|regex:/\A\+?[0-9][0-9 -]*\z/',
-            'purchase_date' => 'required|date_format:Y-m-d|before_or_equal:today',
+            'purchase_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(ShopDate::TIMEZONE)->toDateString()],
             'product_id' => 'required|exists:products,id',
             'exchange_product_id' => 'nullable|required_if:type,exchange|exists:products,id',
             'quantity' => 'nullable|integer|min:1',
@@ -57,7 +58,7 @@ class StoreSaleReturnRequest extends FormRequest
                         if ((int) $this->input('product_id') !== $item->product_id) {
                             $validator->errors()->add('product_id', 'The returned product must match the selected sale item.');
                         }
-                        if ($this->input('purchase_date') !== $item->sale->created_at->toDateString()) {
+                        if ($this->input('purchase_date') !== ShopDate::localDate($item->sale->created_at)) {
                             $validator->errors()->add('purchase_date', 'Use the purchase date from the selected sale.');
                         }
                         if ((int) $this->input('quantity', 1) > $item->returnable_quantity) {
@@ -71,12 +72,12 @@ class StoreSaleReturnRequest extends FormRequest
                 }
 
                 $product = Product::find($this->input('product_id'));
-                $listedOn = $product?->created_at?->toDateString();
+                $listedOn = ShopDate::localDate($product?->created_at);
 
                 if ($listedOn && $this->input('purchase_date') < $listedOn) {
                     $validator->errors()->add(
                         'purchase_date',
-                        "{$product->name} was only added on ".$product->created_at->format('F j, Y').', so it can’t have been bought before then.'
+                        "{$product->name} was only added on ".$product->created_at->copy()->setTimezone(ShopDate::TIMEZONE)->format('F j, Y').', so it can’t have been bought before then.'
                     );
                 }
             },

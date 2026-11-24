@@ -53,9 +53,19 @@ class SaleService
                         'sale' => "Restore the original sale before restoring {$sale->order_number}.",
                     ]);
                 }
-                if (-$entries->sum('quantity') > $originalItem->returnable_quantity) {
+                $quantity = -(int) $entries->sum('quantity');
+                $remainingQuantity = $originalItem->returnable_quantity;
+                if ($quantity > $remainingQuantity) {
                     throw ValidationException::withMessages([
                         'sale' => "Cannot restore {$sale->order_number}: the original sale no longer has enough quantity available to return.",
+                    ]);
+                }
+
+                $refundTax = $this->recordedRefundTaxCents($sale, (float) $entries->sum('subtotal'));
+                $remainingTax = $this->remainingRefundTaxCents($originalItem);
+                if ($refundTax > $remainingTax || ($quantity === $remainingQuantity && $refundTax !== $remainingTax)) {
+                    throw ValidationException::withMessages([
+                        'sale' => "Cannot restore {$sale->order_number} because its recorded refund conflicts with the tax remaining on the original receipt.",
                     ]);
                 }
             }
@@ -250,7 +260,9 @@ class SaleService
                 || $originalSale->isReturnOrExchange()) {
                 throw ValidationException::withMessages(['sale_item_id' => 'Choose a product from a completed sale.']);
             }
-            if ($quantity < 1 || $quantity > $originalItem->returnable_quantity) {
+            $originalItem->setRelation('sale', $originalSale);
+            $remainingQuantity = $originalItem->returnable_quantity;
+            if ($quantity < 1 || $quantity > $remainingQuantity) {
                 throw ValidationException::withMessages(['quantity' => 'The quantity exceeds the remaining quantity available to return.']);
             }
 
@@ -294,8 +306,10 @@ class SaleService
             }
 
             $subtotal = round(array_sum(array_column($lines, 'subtotal')), 2);
-            $taxRate = self::taxRate();
-            $taxAmount = round($subtotal * $taxRate, 2);
+            $taxRate = $exchanged ? self::taxRate() : (float) $originalSale->tax_rate;
+            $refundedTaxCents = round($this->remainingRefundTaxCents($originalItem) * $quantity / $remainingQuantity);
+            $replacementTaxCents = $exchanged ? round($lines[1]['subtotal'] * 100 * $taxRate) : 0;
+            $taxAmount = ($replacementTaxCents - $refundedTaxCents) / 100;
 
             $sale = Sale::create([
                 'order_number' => $this->generateOrderNumber($type === 'exchange' ? 'EXC' : 'RET'),
@@ -333,6 +347,37 @@ class SaleService
 
             return $sale;
         }, attempts: 3);
+    }
+
+    /**
+     * Allocate the receipt's recorded tax in line order so the last cent is
+     * refunded exactly once, even across separate item and partial returns.
+     */
+    public function remainingRefundTaxCents(SaleItem $item): int
+    {
+        $receipt = $item->sale;
+        if ((float) $receipt->subtotal <= 0 || (float) $receipt->tax_amount <= 0) {
+            return 0;
+        }
+
+        $receiptTaxCents = (int) round((float) $receipt->tax_amount * 100);
+        $before = (float) $receipt->items()->where('id', '<', $item->id)->sum('subtotal');
+        $cumulativeTax = fn (float $subtotal): int => (int) round($receiptTaxCents * $subtotal / (float) $receipt->subtotal);
+        $lineTax = $cumulativeTax($before + (float) $item->subtotal) - $cumulativeTax($before);
+
+        $alreadyRefunded = $item->returns()->with('sale')->get()->sum(
+            fn (SaleItem $adjustment): int => $this->recordedRefundTaxCents($adjustment->sale, (float) $adjustment->subtotal)
+        );
+
+        return max(0, $lineTax - $alreadyRefunded);
+    }
+
+    private function recordedRefundTaxCents(Sale $adjustment, float $returnedSubtotal): int
+    {
+        $replacementSubtotal = (float) $adjustment->subtotal - $returnedSubtotal;
+        $replacementTax = (int) round($replacementSubtotal * 100 * (float) $adjustment->tax_rate);
+
+        return $replacementTax - (int) round((float) $adjustment->tax_amount * 100);
     }
 
     private function moveStock(Product $product, int $change, string $type, ?Sale $sale, int $userId): void

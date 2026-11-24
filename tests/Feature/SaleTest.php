@@ -477,4 +477,18 @@ class SaleTest extends TestCase
         $this->assertStringContainsString('216.00', $csv);
         $this->assertStringNotContainsString('ORD-JAN', $csv);
     }
+
+    public function test_sales_filter_and_export_match_the_receipts_philippine_date(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $localDay = Sale::factory()->create(['created_at' => '2026-11-22 17:00:00']);
+        $nextDay = Sale::factory()->create(['created_at' => '2026-11-23 16:00:00']);
+        $params = ['from' => '2026-11-23', 'to' => '2026-11-23'];
+
+        $this->actingAs($admin)->get(route('sales.index', $params))
+            ->assertSee($localDay->order_number)->assertDontSee($nextDay->order_number);
+        $csv = $this->get(route('sales.export', $params))->streamedContent();
+        $this->assertStringContainsString($localDay->order_number, $csv);
+        $this->assertStringNotContainsString($nextDay->order_number, $csv);
+    }
 }

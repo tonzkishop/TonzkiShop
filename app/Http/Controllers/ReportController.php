@@ -3,16 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Services\ReportService;
+use App\Support\ShopDate;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 class ReportController extends Controller
 {
     public function index(Request $request, ReportService $reportService)
     {
         $tab = $request->query('tab', 'sales');
-        $startDate = $this->date($request->query('start_date'));
-        $endDate = $this->date($request->query('end_date'));
+        $startDate = ShopDate::parse($request->query('start_date'))?->toDateString();
+        $endDate = ShopDate::parse($request->query('end_date'))?->toDateString();
 
         $data = [
             'tab' => $tab,
@@ -35,21 +35,5 @@ class ReportController extends Controller
         }
 
         return view('reports.index', $data);
-    }
-
-    /**
-     * A Y-m-d date from the query string, or null when it's missing or malformed.
-     */
-    private function date(mixed $value): ?string
-    {
-        if (! is_string($value) || $value === '') {
-            return null;
-        }
-
-        try {
-            return Carbon::parse($value)->format('Y-m-d');
-        } catch (\Throwable) {
-            return null;
-        }
     }
 }

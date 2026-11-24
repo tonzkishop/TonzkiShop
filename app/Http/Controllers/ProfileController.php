@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -21,8 +22,11 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): View
     {
+        $user = $request->user();
+
         return view('profile.edit', [
-            'user' => $request->user(),
+            'user' => $user,
+            'canDeleteAccount' => ! $user->isAdmin() || User::activeAdmins()->whereKeyNot($user->id)->exists(),
         ]);
     }
 
@@ -69,9 +73,19 @@ class ProfileController extends Controller
         $user = $request->user();
 
         DB::transaction(function () use ($user): void {
+            if ($user->isAdmin()) {
+                // Serialize simultaneous deletions so at least one active admin always survives.
+                $admins = User::activeAdmins()->orderBy('id')->lockForUpdate()->get(['id']);
+                if ($admins->count() === 1 && $admins->first()->is($user)) {
+                    throw ValidationException::withMessages([
+                        'account' => __('Create another active admin before deleting this account.'),
+                    ])->errorBag('userDeletion');
+                }
+            }
+
             Password::deleteToken($user);
             $user->delete();
-        });
+        }, attempts: 3);
 
         Auth::logoutCurrentDevice();
         $request->session()->invalidate();
