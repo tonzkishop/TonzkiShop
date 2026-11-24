@@ -84,7 +84,6 @@
                             <th scope="col">Order</th>
                             <th scope="col">Customer</th>
                             <th scope="col">Date</th>
-                            <th scope="col">Status</th>
                             <th scope="col" class="t-num">Total</th>
                             <th scope="col"><span class="sr-only">Actions</span></th>
                         </tr>
@@ -115,7 +114,6 @@
                                     <div class="t-text-heading">{{ $sale->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y') }}</div>
                                     <div class="text-xs t-text-muted">{{ $sale->created_at->copy()->setTimezone('Asia/Manila')->format('g:i A') }}</div>
                                 </td>
-                                <td data-label="Status"><x-status-badge :status="$sale->display_status" /></td>
                                 <td data-label="Total" class="t-num font-semibold t-text-heading whitespace-nowrap">@money($sale->total)</td>
                                 <td data-label="Actions" class="text-right">
                                     <x-button variant="ghost" size="sm" :href="route('sales.show', $sale)">

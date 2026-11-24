@@ -151,7 +151,7 @@
                 <p x-show="error" x-text="error" class="mt-3 text-sm t-danger" role="alert"></p>
                 <div class="flex justify-end gap-3 mt-5">
                     <x-button type="button" variant="secondary" @click="cancelCrop()" x-bind:disabled="busy">Cancel</x-button>
-                    <x-button type="button" @click="applyCrop()" x-bind:disabled="!image || busy"><span x-text="busy ? 'Saving…' : 'Use square crop'"></span></x-button>
+                    <x-button type="button" @click="applyCrop()" x-bind:disabled="!image || busy"><span x-text="busy ? 'Saving…' : 'Done'"></span></x-button>
                 </div>
             </dialog>
 
