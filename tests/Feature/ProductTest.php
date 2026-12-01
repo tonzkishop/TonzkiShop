@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\SaleItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ProductTest extends TestCase
@@ -32,10 +34,16 @@ class ProductTest extends TestCase
 
     private function editPayload(Product $product, array $overrides = []): array
     {
-        return $this->payload($product->category, array_merge([
-            'quantity' => $product->quantity,
+        $data = $this->payload($product->category, array_merge([
             'original_quantity' => $product->quantity,
         ], $overrides));
+        unset($data['quantity']);
+
+        if (array_key_exists('quantity', $overrides)) {
+            $data['quantity'] = $overrides['quantity'];
+        }
+
+        return $data;
     }
 
     public function test_editing_a_price_after_the_last_unit_is_sold_keeps_the_product_out_of_stock(): void
@@ -52,39 +60,214 @@ class ProductTest extends TestCase
             ->assertRedirect(route('inventory.show', $product));
 
         $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 0, 'price' => 125]);
+        $this->assertDatabaseMissing('inventory_movements', ['product_id' => $product->id, 'type' => InventoryMovement::TYPE_STOCK_IN]);
+        $this->assertDatabaseMissing('inventory_movements', ['product_id' => $product->id, 'type' => InventoryMovement::TYPE_STOCK_OUT]);
         $this->assertDatabaseMissing('inventory_movements', ['product_id' => $product->id, 'type' => 'ADJUSTMENT']);
     }
 
     public function test_a_conflicting_adjustment_requires_review_and_can_be_retried_with_live_stock(): void
     {
         $product = Product::factory()->create(['quantity' => 6, 'price' => 100]);
-        $edit = $this->editPayload($product, ['quantity' => 9, 'price' => 125]);
+        $edit = $this->editPayload($product, [
+            'stock_action' => 'in',
+            'stock_quantity' => 3,
+            'stock_reason' => 'Supplier delivery',
+            'price' => 125,
+        ]);
         $this->actingAs(User::factory()->admin()->create());
         $product->update(['quantity' => 5]);
 
         $this->from(route('inventory.edit', $product))->put(route('inventory.update', $product), $edit)
             ->assertRedirect(route('inventory.edit', $product))
-            ->assertSessionHasErrors('quantity')
-            ->assertSessionHasInput('quantity', 5)
+            ->assertSessionHasErrors('stock_quantity')
             ->assertSessionHasInput('original_quantity', 5)
+            ->assertSessionHasInput('stock_action', 'in')
+            ->assertSessionHasInput('stock_quantity', 3)
+            ->assertSessionHasInput('stock_reason', 'Supplier delivery')
             ->assertSessionHasInput('price', 125);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 5, 'price' => 100]);
-        $this->assertDatabaseMissing('inventory_movements', ['product_id' => $product->id, 'type' => 'ADJUSTMENT']);
+        $this->assertDatabaseMissing('inventory_movements', ['product_id' => $product->id, 'type' => InventoryMovement::TYPE_STOCK_IN]);
 
-        $this->put(route('inventory.update', $product), $this->editPayload($product, ['quantity' => 8, 'price' => 125]))
-            ->assertRedirect(route('inventory.show', $product));
+        $this->put(route('inventory.update', $product), $this->editPayload($product->fresh(), [
+            'stock_action' => 'in',
+            'stock_quantity' => 3,
+            'stock_reason' => 'Supplier delivery',
+            'price' => 125,
+        ]))->assertRedirect(route('inventory.show', $product));
+
         $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 8, 'price' => 125]);
-        $this->assertDatabaseHas('inventory_movements', ['product_id' => $product->id, 'type' => 'ADJUSTMENT', 'quantity' => 3]);
+        $this->assertDatabaseHas('inventory_movements', [
+            'product_id' => $product->id,
+            'type' => InventoryMovement::TYPE_STOCK_IN,
+            'quantity' => 3,
+            'previous_quantity' => 5,
+            'new_quantity' => 8,
+            'reason' => 'Supplier delivery',
+        ]);
     }
 
     public function test_an_old_form_without_a_stock_snapshot_cannot_overwrite_the_current_quantity(): void
     {
         $product = Product::factory()->create(['quantity' => 0, 'price' => 100]);
-        $edit = $this->payload($product->category, ['quantity' => 1, 'price' => 125]);
+        $edit = $this->payload($product->category, [
+            'stock_action' => 'in',
+            'stock_quantity' => 1,
+            'stock_reason' => 'Supplier delivery',
+            'price' => 125,
+        ]);
+        unset($edit['quantity']);
 
         $this->actingAs(User::factory()->admin()->create())->put(route('inventory.update', $product), $edit)
-            ->assertSessionHasErrors('quantity');
+            ->assertSessionHasErrors('stock_quantity');
         $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 0, 'price' => 100]);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_edit_page_shows_stock_in_and_stock_out_controls_instead_of_direct_quantity_input(): void
+    {
+        $product = Product::factory()->create(['quantity' => 10]);
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('inventory.edit', $product))
+            ->assertOk()
+            ->assertDontSee('name="quantity"', false)
+            ->assertSee('name="stock_action"', false)
+            ->assertSee('name="stock_quantity"', false)
+            ->assertSee('name="stock_reason"', false)
+            ->assertSee('Stock in')
+            ->assertSee('Stock out');
+    }
+
+    public function test_stock_in_increases_quantity_and_records_movement_with_reason(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $product = Product::factory()->create(['quantity' => 10]);
+
+        $this->actingAs($admin)->put(route('inventory.update', $product), $this->editPayload($product, [
+            'stock_action' => 'in',
+            'stock_quantity' => 4,
+            'stock_reason' => 'Supplier delivery',
+        ]))->assertRedirect(route('inventory.show', $product));
+
+        $this->assertSame(14, $product->fresh()->quantity);
+        $this->assertDatabaseHas('inventory_movements', [
+            'product_id' => $product->id,
+            'type' => InventoryMovement::TYPE_STOCK_IN,
+            'quantity' => 4,
+            'previous_quantity' => 10,
+            'new_quantity' => 14,
+            'reason' => 'Supplier delivery',
+            'created_by' => $admin->id,
+        ]);
+
+        $this->get(route('inventory.show', $product))
+            ->assertOk()
+            ->assertSee('Stock history')
+            ->assertSee('Stock in')
+            ->assertSee('+4')
+            ->assertSee('10 &rarr; 14', false)
+            ->assertSee('Supplier delivery')
+            ->assertSee($admin->name);
+    }
+
+    public function test_stock_out_decreases_quantity_and_records_movement_with_reason(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $product = Product::factory()->create(['quantity' => 10]);
+
+        $this->actingAs($admin)->put(route('inventory.update', $product), $this->editPayload($product, [
+            'stock_action' => 'out',
+            'stock_quantity' => 3,
+            'stock_reason' => 'Damaged or defective',
+        ]))->assertRedirect(route('inventory.show', $product));
+
+        $this->assertSame(7, $product->fresh()->quantity);
+        $this->assertDatabaseHas('inventory_movements', [
+            'product_id' => $product->id,
+            'type' => InventoryMovement::TYPE_STOCK_OUT,
+            'quantity' => -3,
+            'previous_quantity' => 10,
+            'new_quantity' => 7,
+            'reason' => 'Damaged or defective',
+            'created_by' => $admin->id,
+        ]);
+
+        $this->get(route('inventory.show', $product))
+            ->assertOk()
+            ->assertSee('Stock history')
+            ->assertSee('Stock out')
+            ->assertSee('-3')
+            ->assertSee('10 &rarr; 7', false)
+            ->assertSee('Damaged or defective')
+            ->assertSee($admin->name);
+    }
+
+    public function test_stock_out_cannot_exceed_quantity_on_hand(): void
+    {
+        $product = Product::factory()->create(['quantity' => 5]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->put(route('inventory.update', $product), $this->editPayload($product, [
+                'stock_action' => 'out',
+                'stock_quantity' => 6,
+                'stock_reason' => 'Lost or missing',
+            ]))
+            ->assertSessionHasErrors('stock_quantity');
+
+        $this->assertSame(5, $product->fresh()->quantity);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    #[TestWith([['stock_action' => 'in', 'stock_quantity' => 2], 'stock_reason'])]
+    #[TestWith([['stock_action' => 'out', 'stock_quantity' => 2, 'stock_reason' => '   '], 'stock_reason'])]
+    #[TestWith([['stock_action' => 'in', 'stock_reason' => 'Supplier delivery'], 'stock_quantity'])]
+    #[TestWith([['stock_action' => 'in', 'stock_quantity' => 0, 'stock_reason' => 'Supplier delivery'], 'stock_quantity'])]
+    #[TestWith([['stock_action' => 'out', 'stock_quantity' => -2, 'stock_reason' => 'Damaged'], 'stock_quantity'])]
+    #[TestWith([['stock_quantity' => 2, 'stock_reason' => 'Supplier delivery'], 'stock_action'])]
+    #[TestWith([['stock_reason' => 'Supplier delivery'], 'stock_action'])]
+    #[TestWith([['stock_action' => 'set', 'stock_quantity' => 2, 'stock_reason' => 'Inventory recount'], 'stock_action'])]
+    public function test_stock_adjustment_requires_valid_action_quantity_and_reason(array $overrides, string $errorKey): void
+    {
+        $product = Product::factory()->create(['quantity' => 5]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->put(route('inventory.update', $product), $this->editPayload($product, $overrides))
+            ->assertSessionHasErrors($errorKey);
+
+        $this->assertSame(5, $product->fresh()->quantity);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_direct_quantity_field_on_update_is_ignored(): void
+    {
+        $product = Product::factory()->create(['quantity' => 5, 'price' => 100]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->put(route('inventory.update', $product), $this->editPayload($product, [
+                'quantity' => 999,
+                'price' => 150,
+            ]))
+            ->assertRedirect(route('inventory.show', $product));
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 5, 'price' => 150]);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_staff_cannot_see_stock_history_on_product_page(): void
+    {
+        $product = Product::factory()->create(['quantity' => 5]);
+        $product->inventoryMovements()->create([
+            'type' => InventoryMovement::TYPE_STOCK_IN,
+            'quantity' => 5,
+            'previous_quantity' => 0,
+            'new_quantity' => 5,
+            'reason' => 'Confidential vendor restock',
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('inventory.show', $product))
+            ->assertOk()
+            ->assertDontSee('Stock history')
+            ->assertDontSee('Confidential vendor restock');
     }
 
     public function test_unused_inactive_product_and_its_photos_can_be_deleted(): void

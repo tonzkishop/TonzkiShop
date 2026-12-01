@@ -4,7 +4,7 @@
     <form action="{{ route('inventory.update', $product) }}" method="POST" enctype="multipart/form-data">
         @csrf
         @method('PUT')
-        <input type="hidden" name="original_quantity" value="{{ old('original_quantity', old('quantity', $product->quantity)) }}">
+        <input type="hidden" name="original_quantity" value="{{ old('original_quantity', $product->quantity) }}">
 
         @include('inventory.partials.form')
 

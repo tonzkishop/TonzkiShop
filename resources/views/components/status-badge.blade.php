@@ -2,9 +2,9 @@
 
 @php
     $tone = match (strtolower($status)) {
-        'in stock', 'completed', 'active', 'paid' => 'success',
+        'in stock', 'completed', 'active', 'paid', 'stock in', 'restock' => 'success',
         'low stock', 'pending' => 'warning',
-        'out of stock', 'cancelled', 'inactive' => 'danger',
+        'out of stock', 'cancelled', 'inactive', 'stock out' => 'danger',
         default => 'neutral',
     };
 @endphp

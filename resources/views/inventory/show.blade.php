@@ -152,4 +152,41 @@
             </x-card>
         </div>
     </div>
+
+    @can('manage-shop')
+        <x-card class="mt-4 sm:mt-6" title="Stock history" description="Recent stock ins, stock outs, and sales activity." :flush="true">
+            @if ($stockMovements->isEmpty())
+                <x-empty-state title="No stock changes yet" description="Stock ins, stock outs, and sales for this product will appear here." />
+            @else
+                <div class="overflow-x-auto">
+                    <table class="t-table t-stack-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col">Type</th>
+                                <th scope="col" class="t-num">Change</th>
+                                <th scope="col" class="t-num">Stock</th>
+                                <th scope="col">Reason</th>
+                                <th scope="col">By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($stockMovements as $movement)
+                                <tr>
+                                    <td data-label="Date" class="whitespace-nowrap">{{ $movement->created_at->copy()->setTimezone(\App\Support\ShopDate::TIMEZONE)->format('M j, Y g:i A') }}</td>
+                                    <td data-label="Type"><x-status-badge :status="$movement->type_label" /></td>
+                                    <td data-label="Change" class="t-num font-semibold {{ $movement->quantity > 0 ? 't-success' : ($movement->quantity < 0 ? 't-danger' : 't-text-heading') }}">
+                                        {{ $movement->quantity > 0 ? '+'.number_format($movement->quantity) : number_format($movement->quantity) }}
+                                    </td>
+                                    <td data-label="Stock" class="t-num whitespace-nowrap">{{ number_format($movement->previous_quantity) }} &rarr; {{ number_format($movement->new_quantity) }}</td>
+                                    <td data-label="Reason" class="t-text-heading">{{ $movement->reason ?: '—' }}</td>
+                                    <td data-label="By" class="whitespace-nowrap">{{ $movement->creator->name ?? 'System' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </x-card>
+    @endcan
 </x-app-layout>

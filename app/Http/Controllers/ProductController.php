@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\Supplier;
 use Illuminate\Http\RedirectResponse;
@@ -147,7 +148,7 @@ class ProductController extends Controller
         return $redirect->with('success', 'Product created successfully.');
     }
 
-    public function show(Product $product)
+    public function show(Request $request, Product $product)
     {
         if (! $product->is_active) {
             abort(404);
@@ -160,7 +161,15 @@ class ProductController extends Controller
             ->where('sales.created_at', '>=', now()->subDays(90))
             ->sum('sale_items.quantity');
 
-        return view('inventory.show', compact('product', 'soldCount'));
+        $stockMovements = $request->user()->can('manage-shop')
+            ? $product->inventoryMovements()
+                ->with('creator:id,name')
+                ->latest('id')
+                ->limit(25)
+                ->get()
+            : collect();
+
+        return view('inventory.show', compact('product', 'soldCount', 'stockMovements'));
     }
 
     public function edit(Product $product)
@@ -188,14 +197,22 @@ class ProductController extends Controller
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'cost' => 'required|numeric|min:0',
-            'quantity' => 'required|integer|min:0',
             'minimum_stock' => 'required|integer|min:0',
             'status' => 'required|string',
             'images' => 'nullable|array|max:6',
             'images.*' => 'image|max:4096',
             'remove_images' => 'nullable|array',
             'remove_images.*' => ['integer', 'distinct', Rule::exists('product_images', 'id')->where('product_id', $product->id)],
+            'stock_action' => ['nullable', 'required_with:stock_quantity,stock_reason', Rule::in(['in', 'out'])],
+            'stock_quantity' => ['nullable', 'required_with:stock_action', 'integer', 'min:1', 'max:1000000'],
+            'stock_reason' => ['nullable', 'required_with:stock_action', 'string', 'max:255'],
             'original_quantity' => 'sometimes|required|integer|min:0',
+        ], [
+            'stock_action.required_with' => 'Choose Stock in or Stock out to record a stock adjustment.',
+            'stock_action.in' => 'Choose either Stock in or Stock out.',
+            'stock_quantity.required_with' => 'Enter the quantity to adjust.',
+            'stock_quantity.min' => 'Stock adjustment quantity must be at least 1.',
+            'stock_reason.required_with' => 'Provide a reason for the stock adjustment.',
         ]);
 
         $validated['is_active'] = $validated['status'] === 'active';
@@ -204,24 +221,39 @@ class ProductController extends Controller
             $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
             abort_unless($product->is_active, 404);
 
-            $newQuantity = (int) Arr::pull($validated, 'quantity');
+            $stockAction = Arr::pull($validated, 'stock_action');
+            $stockQuantity = Arr::pull($validated, 'stock_quantity');
+            $stockReason = Arr::pull($validated, 'stock_reason');
             $originalQuantity = Arr::pull($validated, 'original_quantity');
             $originalQuantity = $originalQuantity === null ? null : (int) $originalQuantity;
 
-            if ($newQuantity !== $originalQuantity && $newQuantity !== $product->quantity) {
+            if ($stockAction !== null) {
+                $stockQuantity = (int) $stockQuantity;
+
                 if ($originalQuantity !== $product->quantity) {
                     // Redisplay live stock and preserve other edits when validation redirects back.
-                    $request->merge(['quantity' => $product->quantity, 'original_quantity' => $product->quantity]);
+                    $request->merge(['original_quantity' => $product->quantity]);
                     throw ValidationException::withMessages([
-                        'quantity' => "Stock is now {$product->quantity}. Review the quantity and save again.",
+                        'stock_quantity' => "Stock is now {$product->quantity}. Review the stock adjustment and save again.",
                     ]);
                 }
 
+                if ($stockAction === 'out' && $stockQuantity > $product->quantity) {
+                    throw ValidationException::withMessages([
+                        'stock_quantity' => "Cannot stock out {$stockQuantity}; only {$product->quantity} on hand.",
+                    ]);
+                }
+
+                $previousQuantity = $product->quantity;
+                $delta = $stockAction === 'in' ? $stockQuantity : -$stockQuantity;
+                $newQuantity = $previousQuantity + $delta;
+
                 $product->inventoryMovements()->create([
-                    'type' => 'ADJUSTMENT',
-                    'quantity' => $newQuantity - $product->quantity,
-                    'previous_quantity' => $product->quantity,
+                    'type' => $stockAction === 'in' ? InventoryMovement::TYPE_STOCK_IN : InventoryMovement::TYPE_STOCK_OUT,
+                    'quantity' => $delta,
+                    'previous_quantity' => $previousQuantity,
                     'new_quantity' => $newQuantity,
+                    'reason' => trim((string) $stockReason),
                     'created_by' => auth()->id(),
                 ]);
                 $product->quantity = $newQuantity;

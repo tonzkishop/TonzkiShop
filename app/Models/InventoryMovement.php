@@ -10,12 +10,34 @@ class InventoryMovement extends Model
 {
     use HasFactory;
 
+    public const TYPE_STOCK_IN = 'STOCK_IN';
+
+    public const TYPE_STOCK_OUT = 'STOCK_OUT';
+
+    /** @var list<string> */
+    public const STOCK_IN_REASONS = [
+        'Supplier delivery',
+        'Inventory recount',
+        'Returned to shelf',
+        'Initial stock correction',
+    ];
+
+    /** @var list<string> */
+    public const STOCK_OUT_REASONS = [
+        'Damaged or defective',
+        'Lost or missing',
+        'Inventory recount',
+        'Shop or internal use',
+        'Returned to supplier',
+    ];
+
     protected $fillable = [
         'product_id',
         'type',
         'quantity',
         'previous_quantity',
         'new_quantity',
+        'reason',
         'reference_type',
         'reference_id',
         'created_by',
@@ -28,6 +50,22 @@ class InventoryMovement extends Model
             'previous_quantity' => 'integer',
             'new_quantity' => 'integer',
         ];
+    }
+
+    public function getTypeLabelAttribute(): string
+    {
+        return match ($this->type) {
+            self::TYPE_STOCK_IN => 'Stock in',
+            self::TYPE_STOCK_OUT => 'Stock out',
+            'RESTOCK' => 'Restock',
+            'ADJUSTMENT' => 'Adjustment',
+            'SALE' => 'Sale',
+            'RETURN' => 'Return',
+            'EXCHANGE' => 'Exchange',
+            'SALE_DELETION' => 'Sale deleted',
+            'SALE_RESTORATION' => 'Sale restored',
+            default => ucfirst(strtolower(str_replace('_', ' ', (string) $this->type))),
+        };
     }
 
     /**
