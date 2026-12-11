@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-page-header title="Create account" :back="route('settings.index')" back-label="Settings" />
+    <x-page-header title="Create account" :back="route('users.index')" back-label="Users" />
 
     <x-card class="max-w-xl">
         <form method="POST" action="{{ route('register.store') }}" class="space-y-5">

@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-page-header :title="'Edit account: '.$user->name" :back="route('settings.index').'#users-heading'" back-label="Settings" />
+    <x-page-header :title="'Edit account: '.$user->name" :back="route('users.index')" back-label="Settings" />
 
     <x-card class="max-w-xl">
         <form method="POST" action="{{ route('users.update', $user) }}" class="space-y-5">
@@ -43,7 +43,7 @@
             </fieldset>
 
             <div class="flex justify-end gap-3">
-                <x-button variant="secondary" :href="route('settings.index').'#users-heading'">Cancel</x-button>
+                <x-button variant="secondary" :href="route('users.index')">Cancel</x-button>
                 <x-button type="submit">Save changes</x-button>
             </div>
         </form>

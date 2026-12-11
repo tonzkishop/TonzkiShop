@@ -12,11 +12,11 @@ class RegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_open_the_account_form_from_settings(): void
+    public function test_admin_can_open_the_account_form_from_users_page(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
 
-        $this->actingAs($admin)->get(route('settings.index'))
+        $this->actingAs($admin)->get(route('users.index'))
             ->assertSee(route('register'), false);
 
         $this->get(route('register'))->assertOk()
@@ -35,7 +35,7 @@ class RegistrationTest extends TestCase
             'password' => 'new-user-password',
             'password_confirmation' => 'new-user-password',
             'role' => $role,
-        ])->assertSessionHasNoErrors()->assertRedirect(route('settings.index'));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('users.index'));
 
         $created = User::whereEmail('test@example.com')->firstOrFail();
         $this->assertSame($role, $created->role);

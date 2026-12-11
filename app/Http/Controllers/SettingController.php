@@ -17,17 +17,7 @@ class SettingController extends Controller
         $settings = $request->user()->can('manage-shop') ? StoreSetting::getSettings() : null;
         $notificationPreferences = $request->user()->notification_preferences ?? [];
 
-        // User management list (admins only); the signed-in admin comes first
-        $users = $request->user()->can('manage-shop')
-            ? User::query()
-                ->orderByRaw('id = ? desc', [$request->user()->id])
-                ->orderByDesc('is_active')
-                ->orderByRaw("role = 'admin' desc")
-                ->orderBy('name')
-                ->get()
-            : collect();
-
-        return view('settings.index', compact('settings', 'notificationPreferences', 'users'));
+        return view('settings.index', compact('settings', 'notificationPreferences'));
     }
 
     public function update(Request $request): RedirectResponse

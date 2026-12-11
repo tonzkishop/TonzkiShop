@@ -1,8 +1,5 @@
 <x-app-layout>
-    <x-page-header title="Settings" :subtitle="auth()->user()->can('manage-shop') ? 'Store details, user accounts, regional preferences, and how the app looks.' : 'Your notification preferences and how the app looks.'">
-        @can('manage-shop')
-            <x-button variant="secondary" href="#users-heading">Manage users</x-button>
-        @endcan
+    <x-page-header title="Settings" :subtitle="auth()->user()->can('manage-shop') ? 'Store details, regional preferences, and how the app looks.' : 'Your notification preferences and how the app looks.'">
     </x-page-header>
 
     @php
@@ -106,8 +103,4 @@
             <x-button type="submit">Save settings</x-button>
         </div>
     </form>
-
-    @can('manage-shop')
-        @include('settings.partials.user-management')
-    @endcan
 </x-app-layout>

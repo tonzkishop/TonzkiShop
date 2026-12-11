@@ -40,6 +40,6 @@ class RegisteredUserController extends Controller
 
         event(new Registered($user));
 
-        return redirect()->route('settings.index')->with('success', 'Account created for '.$user->name.'.');
+        return redirect()->route('users.index')->with('success', 'Account created for '.$user->name.'.');
     }
 }

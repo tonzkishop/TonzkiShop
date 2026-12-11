@@ -72,8 +72,9 @@ Route::middleware(['auth', 'can:access-shop'])->group(function () {
         // Reports
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
 
-        // User management (listed on the Settings page; accounts are created via the register route)
-        Route::prefix('settings/users')->name('users.')->group(function () {
+        // User management (the Users page in the sidebar; accounts are created via the register route)
+        Route::prefix('users')->name('users.')->group(function () {
+            Route::get('/', [UserController::class, 'index'])->name('index');
             Route::get('/{user}/edit', [UserController::class, 'edit'])->name('edit');
             Route::patch('/{user}', [UserController::class, 'update'])->name('update');
             Route::patch('/{user}/status', [UserController::class, 'toggleStatus'])->name('status');

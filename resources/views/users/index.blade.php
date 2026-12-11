@@ -1,12 +1,14 @@
-{{-- User management (admins only). Each action is its own form, so this sits outside the settings form. --}}
+<x-app-layout>
+    <x-page-header title="Users" subtitle="Create sign-in accounts for your staff, change roles and passwords, and deactivate or remove accounts." />
+
 @php
     $activeCount = $users->where('is_active', true)->count();
     $adminCount = $users->where('is_active', true)->where('role', 'admin')->count();
 @endphp
 
-<section class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-8 py-6 sm:py-8 border-t t-border mt-2" aria-labelledby="users-heading">
+<section class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-8" aria-labelledby="users-heading">
     <div>
-        <h2 id="users-heading" class="font-semibold t-text-heading scroll-mt-24">User management</h2>
+        <h2 id="users-heading" class="font-semibold t-text-heading">User management</h2>
         <p class="mt-1 text-sm t-text-muted">Create sign-in accounts for your staff, change their role or password, and deactivate or remove accounts that are no longer needed.</p>
         <dl class="mt-4 grid grid-cols-3 gap-2 text-center">
             <div class="t-card border rounded-lg px-2 py-2">
@@ -96,3 +98,5 @@
         </ul>
     </x-card>
 </section>
+
+</x-app-layout>

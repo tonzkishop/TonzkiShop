@@ -12,13 +12,13 @@ class UserManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_sees_every_account_in_settings(): void
+    public function test_admin_sees_every_account_on_the_users_page(): void
     {
         $admin = User::factory()->admin()->create(['name' => 'Main Admin']);
         User::factory()->create(['name' => 'Cashier Carla', 'email' => 'carla@example.com']);
         User::factory()->create(['name' => 'Old Oscar', 'is_active' => false]);
 
-        $this->actingAs($admin)->get(route('settings.index'))->assertOk()
+        $this->actingAs($admin)->get(route('users.index'))->assertOk()
             ->assertSee('User management')
             ->assertSee('Create account')
             ->assertSee(route('register'), false)
@@ -38,6 +38,7 @@ class UserManagementTest extends TestCase
             ->assertDontSee('User management')
             ->assertDontSee($other->email);
 
+        $this->get(route('users.index'))->assertForbidden();
         $this->get(route('users.edit', $other))->assertForbidden();
         $this->patch(route('users.update', $other), ['name' => 'X', 'email' => 'x@example.com', 'role' => 'admin'])->assertForbidden();
         $this->patch(route('users.status', $other))->assertForbidden();
@@ -57,7 +58,7 @@ class UserManagementTest extends TestCase
         $this->patch(route('users.update', $staff), [
             'name' => 'Renamed', 'email' => 'renamed@example.com', 'role' => 'admin',
             'password' => 'brand-new-password', 'password_confirmation' => 'brand-new-password',
-        ])->assertSessionHasNoErrors()->assertRedirect(route('settings.index'));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('users.index'));
 
         $staff->refresh();
         $this->assertSame(['Renamed', 'renamed@example.com', 'admin'], [$staff->name, $staff->email, $staff->role]);
@@ -92,10 +93,10 @@ class UserManagementTest extends TestCase
         $admin = User::factory()->admin()->create();
         $staff = User::factory()->create();
 
-        $this->actingAs($admin)->patch(route('users.status', $staff))->assertRedirect(route('settings.index'));
+        $this->actingAs($admin)->patch(route('users.status', $staff))->assertRedirect(route('users.index'));
         $this->assertFalse($staff->fresh()->is_active);
 
-        $this->patch(route('users.status', $staff))->assertRedirect(route('settings.index'));
+        $this->patch(route('users.status', $staff))->assertRedirect(route('users.index'));
         $this->assertTrue($staff->fresh()->is_active);
     }
 
@@ -105,7 +106,7 @@ class UserManagementTest extends TestCase
         $staff = User::factory()->create();
         $sale = Sale::factory()->create(['created_by' => $staff->id]);
 
-        $this->actingAs($admin)->delete(route('users.destroy', $staff))->assertRedirect(route('settings.index'));
+        $this->actingAs($admin)->delete(route('users.destroy', $staff))->assertRedirect(route('users.index'));
 
         $this->assertModelMissing($staff);
         $this->assertNull($sale->fresh()->created_by);

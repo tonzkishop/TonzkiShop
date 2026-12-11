@@ -21,6 +21,19 @@ use Illuminate\View\View;
  */
 class UserController extends Controller
 {
+    public function index(Request $request): View
+    {
+        // Signed-in admin first, then active accounts, admins before staff
+        $users = User::query()
+            ->orderByRaw('id = ? desc', [$request->user()->id])
+            ->orderByDesc('is_active')
+            ->orderByRaw("role = 'admin' desc")
+            ->orderBy('name')
+            ->get();
+
+        return view('users.index', compact('users'));
+    }
+
     public function edit(Request $request, User $user): View|RedirectResponse
     {
         if ($user->is($request->user())) {
@@ -59,7 +72,7 @@ class UserController extends Controller
             }
         }, 'Keep at least one active admin. Make someone else an admin first.');
 
-        return redirect()->route('settings.index')->with('success', 'Account for '.$user->name.' was updated.');
+        return redirect()->route('users.index')->with('success', 'Account for '.$user->name.' was updated.');
     }
 
     public function toggleStatus(Request $request, User $user): RedirectResponse
@@ -75,7 +88,7 @@ class UserController extends Controller
             }
         }, 'Keep at least one active admin. Activate or create another admin first.');
 
-        return redirect()->route('settings.index')->with('success', $activate
+        return redirect()->route('users.index')->with('success', $activate
             ? $user->name.' can sign in again.'
             : $user->name.' was deactivated and can no longer sign in.');
     }
@@ -91,7 +104,7 @@ class UserController extends Controller
             $user->delete();
         }, 'Keep at least one active admin. Create another admin before removing this one.');
 
-        return redirect()->route('settings.index')->with('success', 'Account for '.$user->name.' was removed.');
+        return redirect()->route('users.index')->with('success', 'Account for '.$user->name.' was removed.');
     }
 
     /**

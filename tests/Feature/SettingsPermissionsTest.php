@@ -114,7 +114,7 @@ class SettingsPermissionsTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin)->get(route('settings.index'))
-            ->assertSee('Store profile')->assertSee('Regional')->assertSee('Preferences')->assertSee('Appearance')->assertSee('Create account');
+            ->assertSee('Store profile')->assertSee('Regional')->assertSee('Preferences')->assertSee('Appearance')->assertDontSee('Create account');
 
         $this->put(route('settings.update'), [
             'store_name' => 'Updated Shop', 'timezone' => 'Asia/Manila', 'tax_rate' => 12,
