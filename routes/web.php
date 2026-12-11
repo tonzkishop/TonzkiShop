@@ -13,6 +13,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 // The customer website is a separate app (CUSTOMER_URL); here "/" is the staff entry point.
@@ -70,6 +71,14 @@ Route::middleware(['auth', 'can:access-shop'])->group(function () {
 
         // Reports
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+
+        // User management (listed on the Settings page; accounts are created via the register route)
+        Route::prefix('settings/users')->name('users.')->group(function () {
+            Route::get('/{user}/edit', [UserController::class, 'edit'])->name('edit');
+            Route::patch('/{user}', [UserController::class, 'update'])->name('update');
+            Route::patch('/{user}/status', [UserController::class, 'toggleStatus'])->name('status');
+            Route::delete('/{user}', [UserController::class, 'destroy'])->name('destroy');
+        });
     });
 
     // Settings (staff can only update their own preferences and appearance)
